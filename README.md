@@ -1,0 +1,125 @@
+# Yharnam night atlas
+
+An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Explore an original bird's-eye map, follow the whole journey step by step, or raise the map into a layered 3D city to see how the zones connect.
+
+**Contains full story spoilers.**
+
+![The flat map, zoomed in on Cathedral Ward](docs/map-2d.png)
+
+![The layered 3D view, following the journey to Oedon Chapel](docs/map-3d.png)
+
+## Features
+
+- **18 zones and 315 pins:** 37 bosses, 32 characters, 44 lamps and 202 items, each with a detail panel.
+- **Boss panels:** lore, how to reach the fight, phases, tips, health, weaknesses and drops.
+- **174 routes:** paths, shortcuts, lifts, drops, hidden ways, locked ways and warps. Click a line for details.
+- **Follow the journey:** 59 steps from the clinic to all three endings, with autoplay and warnings before you miss something.
+- **Find a route:** directions between any two places, including the keys you need.
+- **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
+- **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
+
+## Run it
+
+Open `index.html` in a browser. There is nothing to install or build.
+
+To use a local server instead:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>.
+
+An internet connection is only needed for the web fonts and the links to other sites. The 3D view needs WebGL.
+
+## Controls
+
+| Action | Flat map | 3D layers |
+|---|---|---|
+| Move | Drag | Right-drag, or Shift and drag |
+| Turn | | Drag |
+| Zoom | Scroll or pinch | Scroll or pinch |
+| Open details | Click a pin, path, junction or zone | Click a pin or name |
+
+## Publish it
+
+### Cloudflare Pages, connected to GitHub
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and create a **Pages** project.
+2. Choose **Connect to Git** and select this repository.
+3. Use these build settings:
+
+   | Setting | Value |
+   |---|---|
+   | Framework preset | None |
+   | Build command | *(leave empty)* |
+   | Build output directory | `/` |
+
+4. Save and deploy.
+
+Every push to the `main` branch then updates the site.
+
+## Project layout
+
+```text
+index.html          Page structure
+css/style.css       Styles
+data/zones.js       Zones, colours and landmarks
+data/bosses.js      Bosses
+data/npcs.js        Characters and lamps
+data/weapons.js     Weapons, firearms, shields and attire
+data/items.js       Keys, runes, tools, materials and consumables
+data/trails.js      Paths inside zones and gates between them
+data/journey.js     The guided journey
+js/routes.js        Route graph, route finder and zone heights
+js/fixups.js        Links related entries and spaces out pins
+js/plans.js         Room and street plans
+js/art.js           Bird's-eye map drawing and pin symbols
+js/plates.js        Boss emblems and saved pictures
+js/app.js           Interface, search, journey and flat map
+js/world3d.js       Layered 3D view
+vendor/             three.js r158
+photos/             Optional boss pictures
+```
+
+## Edit the guide
+
+Entries are plain JavaScript objects. Positions are percentages inside a zone, from the top left corner:
+
+```js
+{
+  id: 'item-example', type: 'item', cat: 'key item', name: 'Example key',
+  zone: 'central-yharnam', x: 40, y: 55,
+  short: 'One line shown when hovering.',
+  effect: 'What it does.', desc: 'A description in your own words.',
+  where: 'How to find it.', related: ['boss-cleric-beast']
+}
+```
+
+Save the file and reload the page.
+
+## Boss pictures
+
+Each boss has an original emblem. To replace one, save an image in `photos/` using the file name listed in [photos/README.txt](photos/README.txt).
+
+Git ignores those images by default, because anything committed becomes public. If you have the right to share a picture, add it with:
+
+```sh
+git add -f photos/boss-cleric-beast.jpg
+```
+
+Credit the artist when you use someone else's work with permission.
+
+## Accuracy
+
+- The map is a schematic. Zone shapes, pin positions and heights are approximate.
+- Facts were gathered from community wikis and general knowledge, and some have only one source. Theories are labelled where they appear.
+- Corrections are welcome. Please open an issue with the name of the pin and what should change.
+
+## Credits and legal
+
+- The map art, emblems, 3D scenery and guide text were made for this project with the help of Claude Code. Short dialogue excerpts belong to their owners.
+- 3D rendering uses [three.js](https://threejs.org), under the MIT License.
+- Fonts are IM Fell English and Alegreya Sans, served by Google Fonts.
+
+This is a non-commercial fan project. It is not affiliated with or endorsed by FromSoftware or Sony Interactive Entertainment. *Bloodborne* and its names are trademarks of their respective owners.

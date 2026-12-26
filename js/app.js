@@ -1,0 +1,270 @@
+{
+const $ = i => document.getElementById(i), NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const zone = Object.fromEntries(BB.zones.map(z => [z.id, z])), items = BB.entries.filter(e => zone[e.zone]);
+const byId = Object.fromEntries(items.map(e => [e.id, e]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const off = new Set(load('atlas-off', [])), found = new Set(load('atlas-found', []));
+const svg = $('map'), panel = $('panel'), stage = $('stage'), [W, H] = BB.world;
+const at = e => { const [x, y, w, h] = zone[e.zone].box; return [x + e.x / 100 * w, y + e.y / 100 * h]; };
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BB.kinds[k][2]}" fill="${BB.kinds[k][1]}" fill-rule="evenodd"/></svg>`;
+let sel = null, view = { x: 0, y: 0, k: .3 };
+
+// ---------- drawing ----------
+const mid = z => [z.box[0] + z.box[2] / 2, z.box[1] + z.box[3] / 2];
+const G = BB.graph;
+const ROAD = { path: ['#e9d3a4', ''], lift: ['#9fd6e8', '10 7'], drop: ['#e9d3a4', '2 7'], secret: ['#c3e08c', '6 8'], shortcut: ['#ff9d5c', '9 7'], key: ['#f5cb52', '16 9'], warp: ['#bd93f2', '1 11'] };
+const LABEL = { path: 'Path', lift: 'Lift', drop: 'Drop', secret: 'Hidden way', shortcut: 'Shortcut', key: 'Locked way', warp: 'Warp' };
+const grain = () => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = BB.art.rng('grain'), d = g.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = r(); d.data[i] = d.data[i + 1] = d.data[i + 2] = v < .6 ? 0 : 220; d.data[i + 3] = v < .6 ? r() * 70 : r() * 26; } g.putImageData(d, 0, 0); return c.toDataURL(); };
+const road = e => { const [c, d] = ROAD[e.kind] || ROAD.path, w = e.inside ? 4 : 6;
+  return `<g class="road ${e.inside ? 'in' : ''} ${e.rite ? 'rite' : e.kind === 'warp' ? 'warp' : ''}" data-edge="${e.i}"><path d="${e.d}" stroke="#0b090a" stroke-width="${w + 4}" opacity=".6"/><path d="${e.d}" stroke="${c}" stroke-width="${w}" stroke-dasharray="${d}"/><path class="hit" d="${e.d}" stroke-width="24"/>${e.oneway ? arrow(e, c) : ''}</g>`; };
+function arrow(e, c) { const a = G.nodes[e.from], b = G.nodes[e.to]; return `<path class="arr" transform="translate(${e.m}) rotate(${Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI})" d="M10 0l-16-9l5 9l-5 9z" fill="${c}"/>`; }
+// Where a road leaves the first zone and reaches the second, as fractions of its length.
+function spans() { for (const e of G.edges) if (!e.inside) { const a = G.nodes[e.from].zone, b = G.nodes[e.to].zone, h = (z, p) => BB.art.loops(z).some(l => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if ((l[i][1] > p[1]) !== (l[j][1] > p[1]) && p[0] < (l[j][0] - l[i][0]) * (p[1] - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; }); let s = 0, t = 1; while (s < .8 && h(a, e.at(s))) s += .02; while (t > s + .08 && h(b, e.at(t))) t -= .02; e.span = [Math.max(0, s - .03), Math.min(1, t + .03)]; } }
+const causeway = e => `<path d="${e.d}" stroke="#000" stroke-width="34" opacity=".45" transform="translate(5 9)"/><path d="${e.d}" stroke="#15110f" stroke-width="30"/><path d="${e.d}" stroke="#6b6259" stroke-width="24"/><path d="${e.d}" stroke="#463f39" stroke-width="24" stroke-dasharray="1.5 7"/><path d="${e.d}" stroke="#9a8d7c" stroke-width="13" opacity=".55"/>`;
+const sign = (e, t, to) => { const [x, y] = e.at(t); return `<g class="sign" data-edge="${e.i}" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})"><text y="-19">To ${esc(to.name)}</text></g>`; };
+function draw() {
+  for (const z of BB.zones) z.pal = z.pal.map((c, i) => { const n = parseInt(c.slice(1), 16), v = [n >> 16, n >> 8 & 255, n & 255], g = v[0] * .3 + v[1] * .59 + v[2] * .11; return '#' + v.map(q => Math.round((q + (g - q) * [.42, .45, .2][i]) * [.8, .86, 1][i]).toString(16).padStart(2, '0')).join(''); });
+  spans(); const roadsBetween = G.edges.filter(e => e.walk);
+  const r = BB.art.rng('sky');
+  let stars = ''; for (let i = 0; i < 420; i++) stars += `M${(r() * (W + 800) - 400).toFixed(0)} ${(r() * (H + 600) - 300).toFixed(0)}h${(1 + r() * 2).toFixed(1)}v2h-2z`;
+  const defs = BB.zones.map(z => `<clipPath id="c-${z.id}"><path d="${z.d = BB.art.outline(z)}"/></clipPath><radialGradient id="g-${z.id}" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="color-mix(in srgb,${z.pal[1]} 45%,${z.pal[0]})"/><stop offset="1" stop-color="${z.pal[0]}"/></radialGradient>`).join('');
+  const zones = BB.zones.map(z => {
+    const [x, y, w, h] = z.box, size = Math.min(34, w / z.name.length * 1.9), far = Math.min(58, w / z.name.length * 2.25);
+    return `<g class="zone" data-zone="${z.id}"><path d="${z.d}" transform="translate(10 22)" fill="#000" opacity=".5"/><path d="${z.d}" transform="translate(4 12)" fill="color-mix(in srgb,${z.pal[0]} 45%,#000)"/><path d="${z.d}" transform="translate(2 6)" fill="color-mix(in srgb,${z.pal[0]} 75%,#000)"/><path d="${z.d}" fill="url(#g-${z.id})"/><g clip-path="url(#c-${z.id})" >${BB.art.fill(z)}<g data-photo="${z.id}"></g></g><path class="edge" d="${z.d}" fill="none" stroke="${z.pal[2]}" stroke-width="3" stroke-opacity=".55"/></g>`;
+  }).join('');
+  const names = BB.zones.map(z => { const [x, y, w, h] = z.box, size = Math.min(34, w / z.name.length * 1.9), far = Math.min(58, w / z.name.length * 2.25); return Object.entries(z.landmarks).map(([n, p]) => `<text class="mark" x="${x + p[0] / 100 * w}" y="${y + p[1] / 100 * h + 19}">${esc(n)}</text>`).join('')
+      + `<text class="zlabel" x="${x + w / 2}" y="${y - 12}" style="--near:${size}px;--far:${far}px" fill="${z.pal[2]}">${esc(z.name)}</text>`; }).join('');
+  svg.innerHTML = `<defs>${defs}<pattern id="grain" width="256" height="256" patternUnits="userSpaceOnUse"><image width="256" height="256" href="${grain()}"/></pattern><radialGradient id="moon"><stop offset="0" stop-color="#f6e6c4"/><stop offset=".32" stop-color="#e2b98a"/><stop offset=".36" stop-color="#a5553f" stop-opacity=".45"/><stop offset="1" stop-color="#a5553f" stop-opacity="0"/></radialGradient><linearGradient id="sky" x2="1"><stop offset="0" stop-color="#1a1c24"/><stop offset=".58" stop-color="#1d151b"/><stop offset="1" stop-color="#2a1626"/></linearGradient></defs>
+  <g id="world"><path d="M-3000-3000h9000v8000h-9000z" fill="url(#sky)"/><path d="${stars}" fill="#cdbfae" opacity=".35"/><circle cx="1215" cy="430" r="190" fill="url(#moon)"/>${zones}<g id="causeways">${roadsBetween.map(causeway).join('')}</g><g id="plans">${BB.zones.map(z => BB.plans.plan(z)).join('')}</g><path d="${BB.zones.map(z => z.d).join('')}" fill="url(#grain)" pointer-events="none"/><g id="roads">${G.edges.map(road).join('')}</g><g id="nodes">${Object.values(G.nodes).map(n => `<circle class="node" data-node="${esc(n.key)}" cx="${n.x}" cy="${n.y}" r="7"/>`).join('')}</g><g id="trace"></g><g id="pins"></g><g id="signs">${roadsBetween.map(e => sign(e, Math.max(.06, e.span[0] - .05), G.nodes[e.to].zone) + (e.oneway ? '' : sign(e, Math.min(.94, e.span[1] + .05), G.nodes[e.from].zone))).join('')}</g><g id="names">${names}</g></g>`;
+  $('pins').innerHTML = [...items].sort((a, b) => (a.type === 'boss') - (b.type === 'boss')).map(e => {
+    const k = BB.kindOf(e), col = BB.kinds[k][1], big = e.type === 'boss', s = big ? 17 : e.type === 'npc' ? 13 : 11, [x, y] = at(e), q = s / 17;
+    return `<g class="pin ${e.type === 'item' ? 'minor' : ''}" data-id="${esc(e.id)}" data-k="${k}" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="${esc(e.name)}"><g class="s"><circle r="${s}" fill="${big ? '#4a120e' : '#17130f'}"/><circle class="ring" r="${s}" fill="none" stroke="${col}" stroke-width="2"/><path transform="scale(${q}) translate(-12 -12)" d="${BB.kinds[k][2]}" fill="${big ? '#ffe2d2' : col}" fill-rule="evenodd"/></g></g>`;
+  }).join('');
+}
+draw();
+const world = $('world'), pins = [...document.querySelectorAll('.pin')];
+
+// ---------- view ----------
+function paint() {
+  const w = stage.clientWidth, h = stage.clientHeight, k = view.k;
+  view.x = Math.max(w * .3 - W * k, Math.min(w * .7, view.x)); view.y = Math.max(h * .3 - H * k, Math.min(h * .7, view.y));
+  world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`);
+  svg.classList.toggle('far', k < .62); svg.classList.toggle('mid', k >= .62 && k < .9); svg.classList.toggle('near', k >= .9);
+  const s = Math.min(1.25, Math.max(.62, k ** .5)) / k;
+  for (const p of pins) p.setAttribute('transform', `translate(${p.dataset.x} ${p.dataset.y}) scale(${s})`);
+}
+const min = () => Math.min(stage.clientWidth / W, stage.clientHeight / H) * .85;
+function zoomAt(f, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
+  const k = Math.max(min(), Math.min(4, view.k * f)), r = k / view.k;
+  view = { k, x: x - (x - view.x) * r, y: y - (y - view.y) * r }; paint();
+}
+let anim = 0;
+let V3 = null; const in3d = () => V3 && V3.on;
+function fly(cx, cy, k) {
+  if (in3d()) return V3.fly(cx, cy, k);
+  cancelAnimationFrame(anim);
+  const sheet = innerWidth <= 720 && !panel.classList.contains('home') ? panel.offsetHeight : 0;
+  const to = { k, x: stage.clientWidth / 2 - cx * k, y: (stage.clientHeight - sheet) / 2 - cy * k }, from = { ...view }, t0 = performance.now();
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { view = to; return paint(); }
+  const step = t => { const p = Math.min(1, Math.max(0, (t - t0) / 450)), q = 1 - (1 - p) ** 3; for (const n of ['k', 'x', 'y']) view[n] = from[n] + (to[n] - from[n]) * q; paint(); if (p < 1) anim = requestAnimationFrame(step); };
+  anim = requestAnimationFrame(step);
+}
+const fit = () => { if (in3d()) return V3.home(); const k = Math.min(stage.clientWidth / (W + 40), stage.clientHeight / (H + 60)); cancelAnimationFrame(anim); view = { k, x: (stage.clientWidth - W * k) / 2, y: (stage.clientHeight - H * k) / 2 }; paint(); };
+const flyZone = z => fly(...mid(z), Math.min(2.2, Math.min(stage.clientWidth / z.box[2], stage.clientHeight / z.box[3]) * .85));
+
+// ---------- pointer ----------
+const pts = new Map(); let moved = 0, gap = 0, downOn = null;
+const local = e => { const b = svg.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+svg.addEventListener('pointerdown', e => { cancelAnimationFrame(anim); if (!pts.size) { moved = 0; downOn = e.target; } pts.set(e.pointerId, local(e)); svg.setPointerCapture(e.pointerId); if (pts.size === 2) { gap = spread(); moved = 99; } });
+svg.addEventListener('pointermove', e => {
+  const p = local(e), o = pts.get(e.pointerId);
+  if (!o) return hover(e, p);
+  pts.set(e.pointerId, p);
+  if (pts.size === 1) { moved += Math.hypot(p[0] - o[0], p[1] - o[1]); if (moved > 5) { view.x += p[0] - o[0]; view.y += p[1] - o[1]; svg.classList.add('drag'); $('tip').hidden = true; paint(); } }
+  else if (pts.size === 2) { const [a, b] = [...pts.values()], g = spread(); zoomAt(g / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = g; }
+});
+svg.addEventListener('pointerup', e => {
+  if (!pts.delete(e.pointerId)) return; svg.classList.remove('drag');
+  if (pts.size || moved > 5) return;
+  const pin = downOn.closest('.pin'), z = downOn.closest('.zone');
+  const ed = downOn.closest('.road,.sign'), nd = downOn.closest('.node');
+  if (pin) go(pin.dataset.id); else if (nd) showNode(G.nodes[nd.dataset.node]); else if (ed) showEdge(G.edges[ed.dataset.edge]); else if (z) go(z.dataset.zone);
+});
+svg.addEventListener('pointercancel', e => { pts.delete(e.pointerId); svg.classList.remove('drag'); });
+svg.addEventListener('pointerleave', () => $('tip').hidden = true);
+svg.addEventListener('wheel', e => { e.preventDefault(); cancelAnimationFrame(anim); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...local(e)); }, { passive: false });
+function hover(e, p) {
+  const pin = e.target.closest('.pin'), ed = e.target.closest('.road'), nd = e.target.closest('.node'), t = $('tip'), g = ed && G.edges[ed.dataset.edge]; t.hidden = !(pin || ed || nd); if (t.hidden) return;
+  const d = pin ? byId[pin.dataset.id] : nd ? { name: G.nodes[nd.dataset.node].name, short: 'Click for ways on from here' } : { name: LABEL[g.kind], short: `${G.nodes[g.from].name} to ${G.nodes[g.to].name}` }; t.innerHTML = `${esc(d.name)}<small>${esc(d.short)}</small>`;
+  t.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; t.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px';
+}
+svg.addEventListener('keydown', e => {
+  const pin = e.target.closest('.pin'), m = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
+  if (pin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(pin.dataset.id); }
+  else if (m) { e.preventDefault(); view.x += m[0]; view.y += m[1]; paint(); }
+  else if (e.key === '+' || e.key === '=') zoomAt(1.3); else if (e.key === '-') zoomAt(1 / 1.3);
+});
+$('zin').onclick = () => in3d() ? V3.zoom(1.4) : zoomAt(1.4); $('zout').onclick = () => in3d() ? V3.zoom(1 / 1.4) : zoomAt(1 / 1.4); $('zfit').onclick = fit;
+
+// ---------- details ----------
+const sec = (t, b) => b ? `<h3>${t}</h3>${b}` : '', para = t => t ? String(t).split(/\n+/).map(p => `<p>${esc(p)}</p>`).join('') : '';
+const list = (a, tag = 'ul') => a?.length ? `<${tag}>${a.map(s => `<li>${esc(s)}</li>`).join('')}</${tag}>` : '';
+const facts = o => { const r = Object.entries(o).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)); return r.length ? `<dl>${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? v.toLocaleString('en') : v)}</dd>`).join('')}</dl>` : ''; };
+const btns = a => a.length ? `<div class="links">${a.map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : '';
+const speech = e => (e.lines || []).map(l => `<blockquote>“${esc(l.text)}”<small>${esc(l.when)}</small></blockquote>`).join('') + para(e.speech);
+const top = (ic, name, sub, col) => `<div class="top" style="background:linear-gradient(135deg,${col},transparent)">${ic}<button id="close" aria-label="Close details">✕</button><h2>${esc(name)}</h2><small>${sub}</small></div>`;
+const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
+async function wirePicture(id, file, onset) {
+  const box = $('pic'), im = box.querySelector('img'), art = box.querySelector('svg'), del = $('picdel'), msg = $('picmsg');
+  const show = (u, own) => { im.src = u || ''; im.hidden = !u; if (art) art.style.display = u ? 'none' : ''; del.hidden = !own; onset?.(u); };
+  $('picfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { show(await BB.pics.put(id, f), true); msg.hidden = true; } catch { msg.textContent = 'That picture could not be saved. Try a JPG or PNG.'; msg.hidden = false; } };
+  del.onclick = async () => { await BB.pics.del(id).catch(() => {}); show(null); };
+  const own = await BB.pics.get(id); if (!box.isConnected) return; if (own) return show(own, true);
+  const next = i => { if (!file[i]) return; const t = new Image(); t.onload = () => box.isConnected && im.hidden && show(file[i]); t.onerror = () => next(i + 1); t.src = file[i]; }; next(0);
+}
+function zonePhoto(z, u) { const g = svg.querySelector(`[data-photo="${z.id}"]`), [x, y, w, h] = z.box; g.innerHTML = u ? `<image x="${x - 14}" y="${y - 14}" width="${w + 28}" height="${h + 28}" preserveAspectRatio="xMidYMid slice"/>` : ''; if (u) g.firstChild.setAttribute('href', u); g.closest('.zone').classList.toggle('photo', !!u); }
+BB.zones.forEach(async z => { const u = await BB.pics.get('zone-' + z.id); if (u) zonePhoto(z, u); });
+function showEntry(e) {
+  const k = BB.kindOf(e), z = zone[e.zone], tick = `<label class="check"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
+  let b = `<p style="margin-top:14px">${esc(e.short)}</p>${tick}`;
+  if (e.type === 'boss') b = picture(e.id, BB.plate(e, z.pal), e.name) + b;
+  if (e.type === 'boss') b += facts({ Status: e.optional ? 'Optional' : 'Required', Health: e.hp, 'Blood echoes': e.echoes, 'Weak to': e.weak, Drops: e.drops }) + sec('Lore', para(e.lore)) + sec('Encounter', para(e.encounter)) + sec('Phases', (e.phases || []).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('')) + sec('How to win', list(e.tips)) + sec('What it says', speech(e));
+  else if (e.type === 'npc') b += facts({ Role: e.role }) + sec('Lore', para(e.lore)) + sec('Where to meet', para(e.encounter)) + sec('Quest steps', list(e.quest, 'ol')) + sec('Rewards', list(e.rewards)) + sec('How it ends', para(e.outcome)) + sec('What they say', speech(e));
+  else if (e.type === 'item') b += (e.missable ? '<p class="warn">Can be missed.</p>' : '') + sec('What it does', para(e.effect)) + sec('Description', para(e.desc)) + sec('Where to find it', para(e.where)) + sec('Stats', facts(e.stats || {}));
+  else b += para(e.desc);
+  b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
+  panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1]) + b;
+  if (e.type === 'boss') wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
+  $('tick').onchange = ev => { ev.target.checked ? found.add(e.id) : found.delete(e.id); save('atlas-found', [...found]); apply(); };
+}
+function showZone(z) {
+  const here = items.filter(e => e.zone === z.id), of = t => here.filter(e => e.type === t);
+  panel.innerHTML = top('', z.name, esc(z.stage), z.pal[1]) + `<p style="margin-top:14px">${esc(z.blurb)}</p>` + sec('Lore', para(z.lore)) + sec('Bosses', btns(of('boss'))) + sec('Characters', btns(of('npc'))) + sec('Lamps', btns(of('lamp'))) + sec('Enemies', list(z.enemies)) + sec('Ways in and out', ways(G.edges.filter(g => !g.inside && (G.nodes[g.from].zone === z || G.nodes[g.to].zone === z)), z)) + sec('Shortcuts and hidden ways', ways(G.edges.filter(g => g.inside && g.kind !== 'path' && G.nodes[g.from].zone === z))) + sec('Items', btns(of('item'))) + sec('Your own map picture', '<p>Lay a screenshot or map of yours under this zone. It stays in this browser.</p>' + picture('', '', ''));
+  wirePicture('zone-' + z.id, '', u => zonePhoto(z, u));
+}
+const wayBtn = g => `<button class="way" data-edge="${g.i}"><b style="color:${ROAD[g.kind][0]}">${LABEL[g.kind]}</b> ${esc(G.nodes[g.from].name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].name)}${g.inside ? '' : `<small>${esc(G.nodes[g.from].zone.name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].zone.name)}</small>`}</button>`;
+const ways = a => a.map(wayBtn).join('');
+function showEdge(g) {
+  const a = G.nodes[g.from], b = G.nodes[g.to]; panel.classList.remove('home');
+  panel.innerHTML = top('', LABEL[g.kind], `${esc(a.name)} ${g.oneway ? 'to' : 'and'} ${esc(b.name)}`, a.zone.pal[1]) + `<p style="margin-top:14px">${esc(g.note)}</p>` + facts({ Needs: g.needs, Direction: g.oneway ? 'One way' : 'Both ways' }) + sec('Ends at', `<div class="links">${[a, b].map(n => `<button data-node="${esc(n.key)}">${esc(n.name)}, ${esc(n.zone.name)}</button>`).join('')}</div>`);
+  panel.scrollTop = 0; fly(...g.m, Math.max(view.k, g.inside ? 1.4 : .8));
+}
+function showNode(n) {
+  const near = items.filter(e => e.zone === n.zone.id && G.near(e.zone, ...at(e)) === n); panel.classList.remove('home');
+  panel.innerHTML = top('', n.name, esc(n.zone.name), n.zone.pal[1]) + `<div class="links" style="margin-top:14px"><button data-from="${esc(n.key)}">Route from here</button><button data-to="${esc(n.key)}">Route to here</button></div>` + sec('Ways on', ways(G.edges.filter(g => g.from === n.key || g.to === n.key))) + sec('Around here', btns(near)) + sec('Zone', btns([n.zone]));
+  panel.scrollTop = 0; fly(n.x, n.y, Math.max(view.k, 1.25));
+}
+function home() {
+  panel.classList.add('home');
+  panel.innerHTML = `<div class="top"><h2>Choose a pin</h2><small>Lore, encounters and locations open here.</small></div><p style="margin-top:14px">Drag to move and scroll to zoom. Item pins appear as you get closer, and clicking open ground describes the zone. This guide contains full story spoilers.</p>` + sec('Main road through the night', btns(['cleric-beast', 'father-gascoigne', 'vicar-amelia', 'shadow-of-yharnam', 'rom', 'one-reborn', 'micolash', 'mergos-wet-nurse', 'gehrman'].map(s => items.find(e => e.type === 'boss' && e.id.includes(s))).filter(Boolean))) + sec('Reading the paths', `<ul class="key">${Object.entries(ROAD).map(([k, [c, d]]) => `<li><svg viewBox="0 0 60 10"><path d="M3 5h54" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${d}"/></svg>${LABEL[k]}</li>`).join('')}</ul><p>Arrows mark one-way routes. Click any line or junction for details.</p>`);
+}
+const go = id => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
+function route() {
+  let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
+  const e = byId[id], z = zone[id]; sel = e ? id : null; panel.classList.remove('home');
+  if (e) showEntry(e); else if (z) showZone(z); else home();
+  panel.scrollTop = 0; $('side').classList.remove('open'); $('menu').setAttribute('aria-expanded', false); apply();
+  if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z);
+}
+panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.step) step(+d.step); else if (e.target.closest('#close')) go(''); });
+
+// ---------- filters, zones, search ----------
+function apply() {
+  for (const p of pins) { const i = p.dataset.id, s = i === sel; p.classList.toggle('sel', s); p.classList.toggle('minor', !s && byId[i].type === 'item'); p.classList.toggle('found', found.has(i)); p.style.display = !s && (off.has(p.dataset.k) || $('hidefound').checked && found.has(i)) ? 'none' : ''; }
+  $('filters').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', !off.has(b.dataset.k)));
+  const n = t => items.filter(e => e.type === t), d = t => n(t).filter(e => found.has(e.id)).length;
+  $('progress').textContent = `${d('boss')} of ${n('boss').length} bosses defeated, ${d('item')} of ${n('item').length} items collected`; V3?.sync();
+}
+$('filters').innerHTML = Object.entries(BB.kinds).map(([k, v]) => `<button data-k="${k}">${icon(k)}<span>${v[0]}</span><span>${items.filter(e => BB.kindOf(e) === k).length}</span></button>`).join('');
+$('filters').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; off.has(k) ? off.delete(k) : off.add(k); save('atlas-off', [...off]); apply(); };
+$('hidefound').checked = load('atlas-hide', false); $('hidefound').onchange = e => { save('atlas-hide', e.target.checked); apply(); };
+$('zones').innerHTML = [['dream', 'The Dream'], ['waking', 'Waking world'], ['nightmare', 'Nightmares'], ['dlc', 'The Old Hunters'], ['depths', 'Below']].map(([r, t]) => `<h3>${t}</h3>` + BB.zones.filter(z => z.realm === r).map(z => `<button data-z="${z.id}"><i style="background:linear-gradient(135deg,${z.pal[2]},${z.pal[1]} 45%,${z.pal[0]})"></i>${esc(z.name)}</button>`).join('')).join('');
+$('zones').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.z); };
+$('menu').onclick = () => $('menu').setAttribute('aria-expanded', $('side').classList.toggle('open'));
+const pool = [...BB.zones.map(z => ({ id: z.id, name: z.name, sub: 'Zone', text: (z.blurb + Object.keys(z.landmarks)).toLowerCase() })), ...items.map(e => ({ id: e.id, name: e.name, sub: `${BB.kinds[BB.kindOf(e)][0]}, ${zone[e.zone].name}`, text: [e.short, e.effect, e.where, e.drops, e.rewards].join(' ').toLowerCase() }))];
+let hi = 0;
+function search() {
+  const q = $('q').value.trim().toLowerCase(), box = $('hits'); hi = 0; box.hidden = !q; if (!q) return;
+  const res = pool.map(p => { const n = p.name.toLowerCase(), i = n.indexOf(q); return [i === 0 ? 0 : i > 0 ? 1 : p.text.includes(q) ? 2 : 9, p]; }).filter(r => r[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 24);
+  box.innerHTML = res.length ? res.map(([, p], i) => `<button role="option" class="${i ? '' : 'on'}" data-id="${esc(p.id)}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : '<p>Nothing matches. Try a shorter word.</p>';
+}
+$('q').oninput = search; $('q').onfocus = search;
+$('q').onkeydown = e => {
+  const b = [...$('hits').querySelectorAll('button')];
+  if (e.key === 'Escape') $('hits').hidden = true;
+  if (!b.length) return;
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); b[hi].classList.remove('on'); hi = (hi + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length; b[hi].classList.add('on'); b[hi].scrollIntoView({ block: 'nearest' }); }
+  if (e.key === 'Enter' && !$('hits').hidden) b[hi].click();
+};
+$('hits').onclick = e => { const b = e.target.closest('button'); if (b) { $('hits').hidden = true; $('q').blur(); go(b.dataset.id); } };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.find')) $('hits').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.activeElement !== $('q') && location.hash.length > 1) go(''); });
+// ---------- journey and route finder ----------
+const J = (BB.journey || []).filter(s => G.nodes[G.key(s.zone, s.landmark)]); let ji = Math.min(load('atlas-step', 0), Math.max(0, J.length - 1)), playing = 0, walk = 0;
+const trace = $('trace'), LANTERN = '<g id="lantern"><circle r="26" fill="#ffd27a" opacity=".25"/><circle r="11" fill="#1a120a" stroke="#ffd27a" stroke-width="3"/><path d="M0-6q5 5 0 11q-5-6 0-11z" fill="#ffd27a"/></g>';
+const hop = (a, b) => ({ fwd: true, warp: true, e: { a, b, d: `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${Math.min(a.y, b.y) - 160} ${b.x} ${b.y}` } });
+function drawTrace(legs) { trace.innerHTML = legs.map(l => `<path d="${l.fwd ? l.e.d : l.e.rd}" class="leg ${l.warp || l.e.kind === 'warp' ? 'hop' : ''}"/>`).join('') + LANTERN; }
+function lantern(x, y) { $('lantern')?.setAttribute('transform', `translate(${x} ${y}) scale(${Math.min(2.4, .9 / view.k ** .7)})`); }
+// Moves the lantern along a route, the camera with it, then calls done.
+function travel(legs, end, k, done) {
+  cancelAnimationFrame(walk); cancelAnimationFrame(anim); drawTrace(legs); if (in3d()) return V3.travel(legs, end, done);
+  const ps = [...trace.querySelectorAll('.leg')], len = ps.map(p => p.getTotalLength()), sum = len.reduce((a, b) => a + b, 0), from = { ...view }, t0 = performance.now(), ms = Math.min(5200, 700 + sum * 3.2);
+  const cw = stage.clientWidth / 2, sheet = innerWidth <= 720 && !panel.classList.contains('home') ? panel.offsetHeight : 0, ch = (stage.clientHeight - sheet) / 2 + 40, fx = (cw - from.x) / from.k, fy = (ch - from.y) / from.k;
+  const place = p => { let d = p * sum, i = 0; while (i < ps.length - 1 && d > len[i]) d -= len[i++]; const q = ps.length ? ps[i].getPointAtLength(d) : end; const b = Math.min(1, p * 4), cx = fx + (q.x - fx) * b, cy = fy + (q.y - fy) * b; view.k = from.k + (k - from.k) * b; view.x = cw - cx * view.k; view.y = ch - cy * view.k; paint(); lantern(q.x, q.y); };
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) { place(1); return done?.(); }
+  const tick = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)); place(p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2); if (p < 1) walk = requestAnimationFrame(tick); else done?.(); }; walk = requestAnimationFrame(tick);
+}
+const stop = () => { clearTimeout(playing); playing = 0; $('gplay').textContent = 'Play'; };
+const nextOf = (i, d) => { do i += d; while (J[i] && $('gopt').checked && J[i].optional); return J[i] ? i : -1; };
+function step(i, auto) {
+  if (!J[i]) return; if (!auto) stop();
+  const s = J[i], n = G.nodes[G.key(s.zone, s.landmark)], was = J[ji], legs = i === ji || !was ? [] : G.find(G.key(was.zone, was.landmark), n.key);
+  ji = i; save('atlas-step', i); panel.classList.remove('home');
+  $('gtitle').textContent = `${s.phase}, step ${i + 1} of ${J.length}: ${s.title}`; $('gbar').firstChild.style.width = (i + 1) / J.length * 100 + '%';
+  $('gprev').disabled = nextOf(i, -1) < 0; $('gnext').disabled = nextOf(i, 1) < 0;
+  const up = J.map((q, m) => [q, m]).filter(([, m]) => m > i).slice(0, 6);
+  panel.innerHTML = top('', s.title, `${esc(s.phase)}, ${esc(n.name)}, ${esc(n.zone.name)}${s.optional ? ' (optional)' : ''}`, n.zone.pal[1]) + `<div style="margin-top:14px">${para(s.text)}</div>` + (s.missable ? `<p class="warn"><b>Before you go on:</b> ${esc(s.missable)}</p>` : '') + sec('How you get here', legs ? legs.map(l => wayBtn(l.e)).join('') : `<p>Return to the Hunter's Dream from any lamp, then warp to the lamp nearest ${esc(n.name)}.</p>`) + sec('At this step', btns((s.entries || []).map(x => byId[x]).filter(Boolean))) + sec('Coming up', `<div class="links">${up.map(([q, m]) => `<button data-step="${m}">${esc(q.title)}</button>`).join('')}</div>`);
+  panel.scrollTop = 0;
+  travel(legs || [hop(G.nodes[G.key(was.zone, was.landmark)], n)], n, 1.25, () => { if (auto && playing) { const m = nextOf(i, 1); if (m < 0) stop(); else playing = setTimeout(() => step(m, true), 6500); } });
+}
+function mode(m) {
+  stop(); cancelAnimationFrame(walk); trace.innerHTML = ''; V3?.wipe(); $('guide').hidden = m !== 'j'; $('router').hidden = m !== 'r';
+  $('bjourney').setAttribute('aria-pressed', m === 'j'); $('broute').setAttribute('aria-pressed', m === 'r');
+}
+$('bjourney').onclick = () => { if (!$('guide').hidden) return mode(''); mode('j'); step(ji); };
+$('gclose').onclick = () => mode(''); $('gprev').onclick = () => step(nextOf(ji, -1)); $('gnext').onclick = () => step(nextOf(ji, 1));
+$('gopt').onchange = () => { $('gprev').disabled = nextOf(ji, -1) < 0; $('gnext').disabled = nextOf(ji, 1) < 0; };
+$('gplay').onclick = () => { if (playing) return stop(); $('gplay').textContent = 'Pause'; playing = 1; const m = nextOf(ji, 1); step(m < 0 ? 0 : m, true); };
+const opts = BB.zones.map(z => `<optgroup label="${esc(z.name)}">${Object.keys(z.landmarks).map(l => `<option value="${esc(G.key(z.id, l))}">${esc(l)}</option>`).join('')}</optgroup>`).join('');
+$('rfrom').innerHTML = $('rto').innerHTML = opts; $('rfrom').value = G.key('central-yharnam', 'Central Yharnam lamp'); $('rto').value = G.key('byrgenwerth', 'Moonside Lake');
+function openRouter(a, b) { mode('r'); if (a) $('rfrom').value = a; if (b) $('rto').value = b; plan(); }
+function plan() {
+  const a = G.nodes[$('rfrom').value], b = G.nodes[$('rto').value], legs = G.find(a.key, b.key); panel.classList.remove('home');
+  const needs = [...new Set((legs || []).map(l => l.e.needs).filter(Boolean))];
+  panel.innerHTML = top('', `To ${b.name}`, `From ${esc(a.name)}, ${esc(a.zone.name)}`, b.zone.pal[1]) + (legs === null ? '<p style="margin-top:14px">There is no way on foot in this direction. Return to the Dream and warp to a lamp.</p>' : !legs.length ? '<p style="margin-top:14px">You are already there.</p>' : sec('You will need', list(needs)) + sec('Directions', `<ol>${legs.map(l => { const n = G.nodes[l.to]; return `<li><b>${esc(n.name)}</b>${l.e.inside ? '' : `, ${esc(n.zone.name)}`} <small>${LABEL[l.e.kind]}. ${esc(l.e.note)}</small></li>`; }).join('')}</ol>`));
+  panel.scrollTop = 0; if (legs) travel(legs, b, legs.length > 6 ? .8 : 1.1);
+}
+$('broute').onclick = () => $('router').hidden ? openRouter() : mode(''); $('rclose').onclick = () => mode(''); $('rfrom').onchange = $('rto').onchange = plan; $('router').onsubmit = e => e.preventDefault();
+$('rswap').onclick = () => { const v = $('rfrom').value; $('rfrom').value = $('rto').value; $('rto').value = v; plan(); };
+$('showroads').checked = load('atlas-roads', true); const roads = () => { svg.classList.toggle('noroads', !$('showroads').checked); svg.classList.toggle('nowarps', !$('showwarps').checked); V3?.sync(); }; $('showwarps').checked = load('atlas-warps', true); $('showwarps').onchange = e => { save('atlas-warps', e.target.checked); roads(); }; $('showroads').onchange = e => { save('atlas-roads', e.target.checked); roads(); }; roads();
+svg.addEventListener('pointerdown', () => { cancelAnimationFrame(walk); if (playing) stop(); }); svg.addEventListener('wheel', () => cancelAnimationFrame(walk), { passive: true });
+// ---------- layered 3D view ----------
+const LAYERS = [['Everything', null], ['The Dream', ['hunters-dream']], ['Nightmares', ['nightmare-mensis', 'lecture-building', 'nightmare-frontier']], ['The Old Hunters', ['hunters-nightmare', 'research-hall', 'fishing-hamlet']], ['Church heights', ['cainhurst', 'upper-cathedral', 'healing-church-workshop']], ['City', ['cathedral-ward', 'hemwick', 'central-yharnam', 'yahargul']], ['Woods and valley', ['forbidden-woods', 'byrgenwerth', 'old-yharnam']], ['Labyrinth', ['chalice-dungeons']]];
+$('layers').innerHTML = LAYERS.map((l, i) => `<button data-l="${i}" aria-pressed="${!i}">${l[0]}</button>`).join('');
+const press = i => $('layers').querySelectorAll('button').forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+$('layers').onclick = e => { const b = e.target.closest('button'); if (!b || busy) return; const i = +b.dataset.l; press(i); LAYERS[i][1] ? V3.layer(LAYERS[i][1]) : V3.home(); };
+const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+const seen = i => document.querySelector(`.pin[data-id="${CSS.escape(i)}"]`);
+let busy = false;
+$('b3d').onclick = async () => {
+  if (busy) return; busy = true; stop(); cancelAnimationFrame(anim); cancelAnimationFrame(walk);
+  if (in3d()) { $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); return V3.leave(v => { view = v; svg.style.visibility = ''; paint(); busy = false; }); }
+  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
+  svg.style.visibility = 'hidden'; $('b3d').setAttribute('aria-pressed', true); $('layers').hidden = false; press(0); V3.layer(null); V3.enter(view, () => { busy = false; });
+};
+let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (s !== size) { size = s; if (sel || zone[location.hash.slice(1)]) paint(); else fit(); } }); ro.observe(stage);
+fit(); route(); addEventListener('hashchange', route);
+}

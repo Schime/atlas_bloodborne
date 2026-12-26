@@ -1,0 +1,13 @@
+# Pictures stay out of the repository by default, because everything committed becomes public.
+# To publish one you have the right to share: git add -f photos/<name>.jpg
+photos/*
+!photos/README.txt
+
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+.claude/
+.wrangler/
+node_modules/
