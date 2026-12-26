@@ -1,7 +1,13 @@
 Boss pictures
 =============
-Save your own screenshots or images you have the right to use here, named as below.
-JPG, PNG, WEBP or JPEG all work. Reload the map and they fill the boss panel.
+pictures/   The large picture in the boss panel. JPG, PNG, WEBP or JPEG.
+pictures-web/  Smaller copies of the pictures, so they open at once. The map tries these first.
+            If you change a file in pictures/, delete its copy in pictures-web/ too.
+pins/       The figure that rises over the pin on the map. PNG, ideally with a transparent background.
+pins-web/   Small, clean copies of the pins. The map tries these first, then pins/.
+            If you change a file in pins/, delete its copy in pins-web/ too.
+
+Use your own screenshots or images you have the right to use, named as below. Reload the map to see them.
 
 Fan art belongs to its artist. Ask before saving a piece here, and credit them if you share the map.
 

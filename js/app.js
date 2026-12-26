@@ -53,10 +53,25 @@ const world = $('world'), pins = [...document.querySelectorAll('.pin')];
 // While a finger or an animation moves the map, phones slide the finished picture and redraw it once it rests.
 const over = $('over'); over.innerHTML = '<g id="trace"></g>';
 let base = null, rest = 0, lastK = 0;
+// The chosen boss stands over its pin. It is a page element of its own, so it stays smooth while the map moves.
+const ghost = $('boss'), ghostImg = ghost.querySelector('img'); let shown = null, summon = 0;
+const tall = () => Math.min(small() ? 170 : 250, stage.clientHeight * .3);
+function standBoss(x, y, grow) { ghost.style.transform = `translate(${x}px,${y}px) scale(${Math.max(.3, Math.min(1.25, grow))})`; }
+const placeBoss = () => { if (shown && !in3d()) { const [x, y] = at(shown); standBoss(view.x + x * view.k, view.y + y * view.k - 12, (view.k / 2) ** .7); } };
+function callBoss(e) {
+  const turn = ++summon; shown = null; ghost.classList.remove('up');
+  if (e?.type !== 'boss') { setTimeout(() => { if (turn === summon) ghost.hidden = true; }, 350); return; }
+  ghost.hidden = true;
+  const files = [`photos/pins-web/${e.id}.webp`, `photos/pins/${e.id}.png`], next = i => {
+    if (!files[i]) return; const t = new Image(); t.onerror = () => turn === summon && next(i + 1);
+    t.onload = () => { if (turn !== summon) return; const k = Math.min(1, 1.5 * t.height / t.width); ghostImg.src = t.src; ghost.style.setProperty('--h', Math.round(tall() * k) + 'px'); ghost.style.setProperty('--w', Math.round(tall() * k * t.width / t.height) + 'px'); shown = e; ghost.hidden = false; placeBoss(); V3?.sync(); void ghost.offsetWidth; ghost.classList.add('up'); };
+    t.src = files[i];
+  }; next(0);
+}
 function paint() {
   const w = stage.clientWidth, h = stage.clientHeight, k = view.k;
   view.x = Math.max(w * .3 - W * k, Math.min(w * .7, view.x)); view.y = Math.max(h * .3 - H * k, Math.min(h * .7, view.y));
-  $('trace').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`);
+  $('trace').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`); placeBoss();
   if (BB.lite && base) {
     const r = k / base.k, dx = view.x - base.x * r, dy = view.y - base.y * r; clearTimeout(rest);
     if (r > .55 && r < 1.9 && Math.abs(view.x - base.x) < w * .9 && Math.abs(view.y - base.y) < h * .9) { svg.style.transform = `translate(${dx}px,${dy}px) scale(${r})`; rest = setTimeout(commit, 130); return; }
@@ -78,13 +93,13 @@ function zoomAt(f, x = stage.clientWidth / 2, y = stage.clientHeight / 2) {
 }
 let anim = 0;
 let V3 = null; const in3d = () => V3 && V3.on;
-function fly(cx, cy, k) {
-  if (in3d()) return V3.fly(cx, cy, k);
+function fly(cx, cy, k, ms = 450, lift = 0) {
+  if (in3d()) return V3.fly(cx, cy, k, lift);
   cancelAnimationFrame(anim);
   const sheet = innerWidth <= 720 && !panel.classList.contains('home') ? panel.offsetHeight : 0;
   const to = { k, x: stage.clientWidth / 2 - cx * k, y: (stage.clientHeight - sheet) / 2 - cy * k }, from = { ...view }, t0 = performance.now();
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { view = to; return paint(); }
-  const step = t => { const p = Math.min(1, Math.max(0, (t - t0) / 450)), q = 1 - (1 - p) ** 3; for (const n of ['k', 'x', 'y']) view[n] = from[n] + (to[n] - from[n]) * q; paint(); if (p < 1) anim = requestAnimationFrame(step); };
+  const step = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), q = 1 - (1 - p) ** 3; for (const n of ['k', 'x', 'y']) view[n] = from[n] + (to[n] - from[n]) * q; paint(); if (p < 1) anim = requestAnimationFrame(step); };
   anim = requestAnimationFrame(step);
 }
 const fit = () => { if (in3d()) return V3.home(); const k = Math.min(stage.clientWidth / (W + 40), stage.clientHeight / (H + 60)); cancelAnimationFrame(anim); view = { k, x: (stage.clientWidth - W * k) / 2, y: (stage.clientHeight - H * k) / 2 }; paint(); };
@@ -132,7 +147,31 @@ const facts = o => { const r = Object.entries(o).filter(([, v]) => v != null && 
 const btns = a => a.length ? `<div class="links">${a.map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : '';
 const speech = e => (e.lines || []).map(l => `<blockquote>“${esc(l.text)}”<small>${esc(l.when)}</small></blockquote>`).join('') + para(e.speech);
 const top = (ic, name, sub, col) => `<div class="top" style="background:linear-gradient(135deg,${col},transparent)">${ic}<button id="grow" aria-label="Show more or less"></button><button id="close" aria-label="Close details">✕</button><h2>${esc(name)}</h2><small>${sub}</small></div>`;
-const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
+const picture = (id, art, name) => `<figure id="pic">${art}<img alt="${name ? esc(name) : 'Your picture'}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
+// Boss pictures are found and loaded ahead of time, so a panel opens with the right one already in place.
+const shots = new Map(), grab = src => new Promise(ok => { const t = new Image(); t.onload = () => ok(t); t.onerror = () => ok(null); t.src = src; });
+function shot(id) {
+  if (shots.has(id)) return shots.get(id);
+  const r = { url: undefined, own: false }; shots.set(id, r);
+  r.done = (async () => {
+    const own = await BB.pics.get(id); if (own) { r.keep = await grab(own); r.own = true; return r.url = own; }
+    for (const f of [`pictures-web/${id}.webp`, ...['pictures/', ''].flatMap(d => ['png', 'jpg', 'webp', 'jpeg'].map(x => `${d}${id}.${x}`))]) if (r.keep = await grab('photos/' + f)) return r.url = 'photos/' + f;
+    return r.url = null;
+  })(); return r;
+}
+function bossPicture(id) {
+  const box = $('pic'), im = box.querySelector('img'), art = box.querySelector('svg'), del = $('picdel'), msg = $('picmsg'), r = shot(id); im.decoding = 'sync';
+  const show = () => { box.classList.toggle('wait', r.url === undefined); art.style.display = r.url === null ? '' : 'none'; im.hidden = !r.url; if (r.url) im.src = r.url; del.hidden = !r.own; };
+  show(); if (r.url === undefined) r.done.then(() => box.isConnected && show());
+  const again = () => { shots.delete(id); const n = shot(id); return n.done.then(() => box.isConnected && bossPicture(id)); };
+  $('picfile').onchange = async e => { const f = e.target.files[0]; if (!f) return; try { await BB.pics.put(id, f); msg.hidden = true; await again(); } catch { msg.textContent = 'That picture could not be saved. Try a JPG or PNG.'; msg.hidden = false; } };
+  del.onclick = async () => { await BB.pics.del(id).catch(() => {}); await again(); };
+}
+const figures = [];
+async function warm() {
+  const line = items.filter(e => e.type === 'boss'); if (navigator.connection?.saveData) return;
+  const work = async () => { let e; while (e = line.shift()) { await shot(e.id).done; figures.push(await grab(`photos/pins-web/${e.id}.webp`)); } }; for (let i = 0; i < 4; i++) work();
+}
 async function wirePicture(id, file, onset) {
   const box = $('pic'), im = box.querySelector('img'), art = box.querySelector('svg'), del = $('picdel'), msg = $('picmsg');
   const show = (u, own) => { im.src = u || ''; im.hidden = !u; if (art) art.style.display = u ? 'none' : ''; del.hidden = !own; onset?.(u); };
@@ -153,7 +192,7 @@ function showEntry(e) {
   else b += para(e.desc);
   b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
   panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1]) + b;
-  if (e.type === 'boss') wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
+  if (e.type === 'boss') bossPicture(e.id);
   $('tick').onchange = ev => { ev.target.checked ? found.add(e.id) : found.delete(e.id); save('atlas-found', [...found]); apply(); };
 }
 function showZone(z) {
@@ -179,12 +218,14 @@ function home() {
   panel.innerHTML = `<div class="top"><h2>Choose a pin</h2><small>Lore, encounters and locations open here.</small></div><p style="margin-top:14px">Drag to move and scroll to zoom. Item pins appear as you get closer, and clicking open ground describes the zone. This guide contains full story spoilers.</p>` + sec('Main road through the night', btns(['cleric-beast', 'father-gascoigne', 'vicar-amelia', 'shadow-of-yharnam', 'rom', 'one-reborn', 'micolash', 'mergos-wet-nurse', 'gehrman'].map(s => items.find(e => e.type === 'boss' && e.id.includes(s))).filter(Boolean))) + sec('Reading the paths', `<ul class="key">${Object.entries(ROAD).map(([k, [c, d]]) => `<li><svg viewBox="0 0 60 10"><path d="M3 5h54" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${d}"/></svg>${LABEL[k]}</li>`).join('')}</ul><p>Arrows mark one-way routes. Click any line or junction for details.</p>`);
 }
 const go = id => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
+const aimBoss = e => { const k = Math.max(view.k, small() ? 1.6 : 2), [x, y] = at(e); fly(x, in3d() ? y : y - tall() * .45 / k, k, 1000, tall()); };
 function route() {
   let id = ''; try { id = decodeURIComponent(location.hash.slice(1)); } catch {}
   const e = byId[id], z = zone[id]; sel = e ? id : null; panel.classList.remove('home');
-  if (e) showEntry(e); else if (z) showZone(z); else home();
+  if (e) showEntry(e); else if (z) showZone(z); else home(); callBoss(e);
   panel.scrollTop = 0; $('side').classList.remove('open'); $('menu').setAttribute('aria-expanded', false); apply();
-  if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z);
+  if (e?.type === 'boss') aimBoss(e);
+  else if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z);
 }
 panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.step) step(+d.step); else if (e.target.closest('#close')) go(''); else if (e.target.closest('#grow')) panel.classList.toggle('tall'); });
 
@@ -237,7 +278,7 @@ function travel(legs, end, k, done) {
 const stop = () => { clearTimeout(playing); playing = 0; $('gplay').textContent = 'Play'; };
 const nextOf = (i, d) => { do i += d; while (J[i] && $('gopt').checked && J[i].optional); return J[i] ? i : -1; };
 function step(i, auto) {
-  if (!J[i]) return; if (!auto) stop();
+  if (!J[i]) return; if (!auto) stop(); callBoss(null);
   const s = J[i], n = G.nodes[G.key(s.zone, s.landmark)], was = J[ji], legs = i === ji || !was ? [] : G.find(G.key(was.zone, was.landmark), n.key);
   ji = i; save('atlas-step', i); panel.classList.remove('home');
   $('gtitle').textContent = `${s.phase}, step ${i + 1} of ${J.length}: ${s.title}`; $('gbar').firstChild.style.width = (i + 1) / J.length * 100 + '%';
@@ -259,7 +300,7 @@ const opts = BB.zones.map(z => `<optgroup label="${esc(z.name)}">${Object.keys(z
 $('rfrom').innerHTML = $('rto').innerHTML = opts; $('rfrom').value = G.key('central-yharnam', 'Central Yharnam lamp'); $('rto').value = G.key('byrgenwerth', 'Moonside Lake');
 function openRouter(a, b) { mode('r'); if (a) $('rfrom').value = a; if (b) $('rto').value = b; plan(); }
 function plan() {
-  const a = G.nodes[$('rfrom').value], b = G.nodes[$('rto').value], legs = G.find(a.key, b.key); panel.classList.remove('home');
+  const a = G.nodes[$('rfrom').value], b = G.nodes[$('rto').value], legs = G.find(a.key, b.key); callBoss(null); panel.classList.remove('home');
   const needs = [...new Set((legs || []).map(l => l.e.needs).filter(Boolean))];
   panel.innerHTML = top('', `To ${b.name}`, `From ${esc(a.name)}, ${esc(a.zone.name)}`, b.zone.pal[1]) + (legs === null ? '<p style="margin-top:14px">There is no way on foot in this direction. Return to the Dream and warp to a lamp.</p>' : !legs.length ? '<p style="margin-top:14px">You are already there.</p>' : sec('You will need', list(needs)) + sec('Directions', `<ol>${legs.map(l => { const n = G.nodes[l.to]; return `<li><b>${esc(n.name)}</b>${l.e.inside ? '' : `, ${esc(n.zone.name)}`} <small>${LABEL[l.e.kind]}. ${esc(l.e.note)}</small></li>`; }).join('')}</ol>`));
   panel.scrollTop = 0; if (legs) travel(legs, b, legs.length > 6 ? .8 : 1.1);
@@ -278,11 +319,13 @@ const seen = i => document.querySelector(`.pin[data-id="${CSS.escape(i)}"]`);
 let busy = false;
 $('b3d').onclick = async () => {
   if (busy) return; busy = true; stop(); cancelAnimationFrame(anim); cancelAnimationFrame(walk);
-  if (in3d()) { $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); return V3.leave(v => { view = v; svg.style.visibility = ''; paint(); busy = false; }); }
-  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, inset: () => small() && !panel.classList.contains('home') && !panel.classList.contains('tall') ? panel.offsetHeight : 0, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, lost: () => { V3 = null; busy = false; $('gl')?.remove(); svg.style.visibility = ''; $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); fit(); $('raise').textContent = 'This device ran out of graphics memory, so the map went back to 2D.'; $('raise').hidden = false; setTimeout(() => $('raise').hidden = true, 5000); }, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
-  svg.style.visibility = 'hidden'; $('b3d').setAttribute('aria-pressed', true); $('layers').hidden = false; press(0); V3.layer(null); V3.enter(view, () => { busy = false; });
+  if (in3d()) { $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); return V3.leave(v => { view = v; svg.style.visibility = ghost.style.visibility = ''; paint(); busy = false; }); }
+  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, stand: (x, y, near, seen) => { if (!shown || !in3d()) return; ghost.style.visibility = seen ? '' : 'hidden'; standBoss(x, y, near); }, inset: () => small() && !panel.classList.contains('home') && !panel.classList.contains('tall') ? panel.offsetHeight : 0, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, lost: () => { V3 = null; busy = false; $('gl')?.remove(); svg.style.visibility = ghost.style.visibility = ''; $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); fit(); $('raise').textContent = 'This device ran out of graphics memory, so the map went back to 2D.'; $('raise').hidden = false; setTimeout(() => $('raise').hidden = true, 5000); }, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
+  svg.style.visibility = 'hidden'; $('b3d').setAttribute('aria-pressed', true); $('layers').hidden = false; press(0); V3.layer(null); V3.enter(view, () => { busy = false; if (shown) aimBoss(shown); });
 };
 let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (!size) { size = s; return; } if (s !== size) { size = s; if (sel || zone[location.hash.slice(1)]) paint(); else fit(); } }); ro.observe(stage);
 fit(); if (small() && !location.hash.slice(1)) { const k = Math.max(view.k, .3); view = { k, x: stage.clientWidth / 2 - 900 * k, y: stage.clientHeight / 2 - 930 * k }; paint(); }
-route(); addEventListener('hashchange', route);
+route(); addEventListener('hashchange', route); warm();
+// Start loading as soon as a boss is pressed or pointed at, in case it is not ready yet.
+for (const t of ['pointerover', 'pointerdown']) document.addEventListener(t, e => { const b = e.target.closest?.('.pin,[data-go]'), i = b && (b.dataset.id || b.dataset.go); if (byId[i]?.type === 'boss') shot(i); }, { passive: true });
 }

@@ -85,7 +85,7 @@ js/plates.js        Boss emblems and saved pictures
 js/app.js           Interface, search, journey and flat map
 js/world3d.js       Layered 3D view
 vendor/             three.js r158
-photos/             Optional boss pictures
+photos/             Boss pictures (pictures/, pictures-web/) and map figures (pins/, pins-web/)
 ```
 
 ## Edit the guide
@@ -106,12 +106,12 @@ Save the file and reload the page.
 
 ## Boss pictures
 
-Each boss has an original emblem. To replace one, save an image in `photos/` using the file name listed in [photos/README.txt](photos/README.txt).
+Each boss has an original emblem. To replace one, save an image in `photos/pictures/` using the file name listed in [photos/README.txt](photos/README.txt).
 
 Git ignores those images by default, because anything committed becomes public. If you have the right to share a picture, add it with:
 
 ```sh
-git add -f photos/boss-cleric-beast.jpg
+git add -f photos/pictures-web/boss-cleric-beast.webp photos/pins-web/boss-cleric-beast.webp
 ```
 
 Credit the artist when you use someone else's work with permission.

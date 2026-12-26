@@ -51,7 +51,7 @@ nav{display:flex;gap:8px}[aria-pressed=true]#bjourney,[aria-pressed=true]#broute
 #guide p{font:20px/1.25 var(--serif);margin:8px 0}#gbar{height:4px;background:var(--raise)}#gbar i{display:block;height:100%;background:var(--blood)}
 .row,#router{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#router[hidden],#guide[hidden]{display:none}button:disabled{opacity:.4;cursor:default}
 select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);min-height:42px;flex:1 1 180px;max-width:100%}
-.way{display:block;width:100%;text-align:left;margin-bottom:6px}figure{margin:0 -18px}figure svg.art,figure img{display:block;width:100%;max-height:300px;object-fit:cover}.art .hot{fill:#e8503c}.art .cut{fill:#120d0e}.art .flat *{fill:#000}.pics{margin:10px 0}.pics input{position:absolute;opacity:0;width:1px;height:1px}.btn{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;background:var(--raise);border:1px solid var(--line);border-radius:3px;cursor:pointer;color:inherit;text-decoration:none}.btn:hover{border-color:var(--bone)}.btn:focus-within{outline:2px solid var(--bone)}.zone.photo .plan{opacity:.25}.key{list-style:none;padding:0!important}.key svg{width:60px;height:10px;margin-right:10px;fill:none}
+.way{display:block;width:100%;text-align:left;margin-bottom:6px}figure{margin:0 -18px}figure svg.art,figure img{display:block;width:100%;max-height:300px;object-fit:cover}#pic{overflow:hidden}#pic img{max-height:min(54vh,440px);object-position:50% 20%}.art .hot{fill:#e8503c}.art .cut{fill:#120d0e}.art .flat *{fill:#000}.pics{margin:10px 0}.pics input{position:absolute;opacity:0;width:1px;height:1px}.btn{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;background:var(--raise);border:1px solid var(--line);border-radius:3px;cursor:pointer;color:inherit;text-decoration:none}.btn:hover{border-color:var(--bone)}.btn:focus-within{outline:2px solid var(--bone)}.zone.photo .plan{opacity:.25}.key{list-style:none;padding:0!important}.key svg{width:60px;height:10px;margin-right:10px;fill:none}
 #tip{position:absolute;pointer-events:none;background:#0d0b0aee;border:1px solid var(--line);padding:6px 10px;max-width:260px;font-size:15px;line-height:1.3;border-radius:3px;z-index:3}
 #tip small{display:block;color:var(--soft);font-size:14px}
 #zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}#zoom button{min-width:44px;min-height:44px}
@@ -87,3 +87,23 @@ body{height:100dvh}.wide{display:none}nav button{min-height:44px;text-transform:
 }
 @media(max-height:480px) and (orientation:landscape){header{padding:4px 12px}h1{display:none}main{grid-template-columns:minmax(0,1fr) 300px}#side{top:51px}#panel{padding-inline:12px}#panel .top{margin:0 -12px;padding:12px}#layers{flex-direction:row;overflow-x:auto;left:230px}}
 @media(pointer:coarse){.pin .ring{stroke-width:2.5}button,.btn{min-height:44px}}
+/* The boss that rises over its pin */
+#boss{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;transform-origin:0 0;will-change:transform}
+#boss[hidden]{display:none}#boss>*{position:absolute}
+#boss .rise{left:calc(var(--w)/-2);bottom:0;width:var(--w);height:var(--h);opacity:0;transition:opacity .3s}
+#boss .sway,#boss img{display:block;width:100%;height:100%;transform-origin:50% 100%}
+#boss img{filter:brightness(1.2) contrast(1.05) drop-shadow(0 0 1px #f3dcc0) drop-shadow(0 0 9px #c2382b99)}
+#boss .glow{left:calc(var(--w)*-.75);bottom:calc(var(--h)*-.12);width:calc(var(--w)*1.5);height:calc(var(--h)*1.25);background:radial-gradient(closest-side,#7d1a14b0,#4a0f0d66 55%,#0000);opacity:0;transition:opacity .3s}
+#boss .shade{left:calc(var(--w)*-.5);bottom:-9px;width:var(--w);height:22px;background:radial-gradient(closest-side,#000d,#0000);opacity:0;transition:opacity .3s}
+#boss .mist{left:calc(var(--w)*-.7);bottom:-16px;width:calc(var(--w)*1.4);height:calc(var(--h)*.3);background:radial-gradient(closest-side,#b9b3bd70,#8d859044 50%,#0000);opacity:0;transition:opacity .3s}
+#boss.up .rise{opacity:1;animation:boss-rise 1.3s cubic-bezier(.16,.8,.3,1) both}
+#boss.up .sway{animation:boss-breathe 3.8s ease-in-out 1.2s infinite}
+#boss.up .shade{opacity:1}#boss.up .glow{opacity:.8;animation:boss-glow 3.8s ease-in-out infinite}
+#boss.up .mist{opacity:.9;animation:boss-mist 7s ease-in-out infinite alternate}#boss.up .mist.two{animation-duration:9.5s;animation-direction:alternate-reverse}
+@keyframes boss-rise{0%{opacity:0;transform:translateY(22%) scale(.72,.55);filter:brightness(0) blur(7px);clip-path:inset(-20% -20% 60% -20%)}55%{opacity:1;filter:brightness(.35) blur(1px)}100%{opacity:1;transform:none;filter:none;clip-path:inset(-20% -20% -20% -20%)}}
+@keyframes boss-breathe{0%,100%{transform:none}30%{transform:scale(1.012,1.03) skewX(-1.6deg)}65%{transform:scale(.995,1.008) skewX(1.8deg) rotate(.5deg)}}
+@keyframes boss-glow{0%,100%{opacity:.6}40%{opacity:1}}
+@keyframes boss-mist{from{transform:translateX(-9%) scaleY(.85)}to{transform:translateX(9%) scaleY(1.15)}}
+#pic.wait{height:240px;background:#0e0a0b}
+@media(max-width:720px){#pic img{max-height:34vh}}
+@media(prefers-reduced-motion:reduce){#boss *{animation:none!important}}
