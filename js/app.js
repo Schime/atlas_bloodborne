@@ -9,6 +9,9 @@ const off = new Set(load('atlas-off', [])), found = new Set(load('atlas-found', 
 const svg = $('map'), panel = $('panel'), stage = $('stage'), [W, H] = BB.world;
 const at = e => { const [x, y, w, h] = zone[e.zone].box; return [x + e.x / 100 * w, y + e.y / 100 * h]; };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BB.kinds[k][2]}" fill="${BB.kinds[k][1]}" fill-rule="evenodd"/></svg>`;
+// Phones and tablets get lighter drawing.
+BB.lite = matchMedia('(pointer:coarse)').matches || innerWidth <= 720;
+const small = () => innerWidth <= 720;
 let sel = null, view = { x: 0, y: 0, k: .3 };
 
 // ---------- drawing ----------
@@ -37,7 +40,7 @@ function draw() {
   const names = BB.zones.map(z => { const [x, y, w, h] = z.box, size = Math.min(34, w / z.name.length * 1.9), far = Math.min(58, w / z.name.length * 2.25); return Object.entries(z.landmarks).map(([n, p]) => `<text class="mark" x="${x + p[0] / 100 * w}" y="${y + p[1] / 100 * h + 19}">${esc(n)}</text>`).join('')
       + `<text class="zlabel" x="${x + w / 2}" y="${y - 12}" style="--near:${size}px;--far:${far}px" fill="${z.pal[2]}">${esc(z.name)}</text>`; }).join('');
   svg.innerHTML = `<defs>${defs}<pattern id="grain" width="256" height="256" patternUnits="userSpaceOnUse"><image width="256" height="256" href="${grain()}"/></pattern><radialGradient id="moon"><stop offset="0" stop-color="#f6e6c4"/><stop offset=".32" stop-color="#e2b98a"/><stop offset=".36" stop-color="#a5553f" stop-opacity=".45"/><stop offset="1" stop-color="#a5553f" stop-opacity="0"/></radialGradient><linearGradient id="sky" x2="1"><stop offset="0" stop-color="#1a1c24"/><stop offset=".58" stop-color="#1d151b"/><stop offset="1" stop-color="#2a1626"/></linearGradient></defs>
-  <g id="world"><path d="M-3000-3000h9000v8000h-9000z" fill="url(#sky)"/><path d="${stars}" fill="#cdbfae" opacity=".35"/><circle cx="1215" cy="430" r="190" fill="url(#moon)"/>${zones}<g id="causeways">${roadsBetween.map(causeway).join('')}</g><g id="plans">${BB.zones.map(z => BB.plans.plan(z)).join('')}</g><path d="${BB.zones.map(z => z.d).join('')}" fill="url(#grain)" pointer-events="none"/><g id="roads">${G.edges.map(road).join('')}</g><g id="nodes">${Object.values(G.nodes).map(n => `<circle class="node" data-node="${esc(n.key)}" cx="${n.x}" cy="${n.y}" r="7"/>`).join('')}</g><g id="trace"></g><g id="pins"></g><g id="signs">${roadsBetween.map(e => sign(e, Math.max(.06, e.span[0] - .05), G.nodes[e.to].zone) + (e.oneway ? '' : sign(e, Math.min(.94, e.span[1] + .05), G.nodes[e.from].zone))).join('')}</g><g id="names">${names}</g></g>`;
+  <g id="world"><path d="M-3000-3000h9000v8000h-9000z" fill="url(#sky)"/><path d="${stars}" fill="#cdbfae" opacity=".35"/><circle cx="1215" cy="430" r="190" fill="url(#moon)"/>${zones}<g id="causeways">${roadsBetween.map(causeway).join('')}</g><g id="plans">${BB.zones.map(z => BB.plans.plan(z)).join('')}</g><path d="${BB.zones.map(z => z.d).join('')}" fill="${BB.lite ? 'none' : 'url(#grain)'}" pointer-events="none"/><g id="roads">${G.edges.map(road).join('')}</g><g id="nodes">${Object.values(G.nodes).map(n => `<circle class="node" data-node="${esc(n.key)}" cx="${n.x}" cy="${n.y}" r="7"/>`).join('')}</g><g id="pins"></g><g id="signs">${roadsBetween.map(e => sign(e, Math.max(.06, e.span[0] - .05), G.nodes[e.to].zone) + (e.oneway ? '' : sign(e, Math.min(.94, e.span[1] + .05), G.nodes[e.from].zone))).join('')}</g><g id="names">${names}</g></g>`;
   $('pins').innerHTML = [...items].sort((a, b) => (a.type === 'boss') - (b.type === 'boss')).map(e => {
     const k = BB.kindOf(e), col = BB.kinds[k][1], big = e.type === 'boss', s = big ? 17 : e.type === 'npc' ? 13 : 11, [x, y] = at(e), q = s / 17;
     return `<g class="pin ${e.type === 'item' ? 'minor' : ''}" data-id="${esc(e.id)}" data-k="${k}" data-x="${x}" data-y="${y}" tabindex="0" role="button" aria-label="${esc(e.name)}"><g class="s"><circle r="${s}" fill="${big ? '#4a120e' : '#17130f'}"/><circle class="ring" r="${s}" fill="none" stroke="${col}" stroke-width="2"/><path transform="scale(${q}) translate(-12 -12)" d="${BB.kinds[k][2]}" fill="${big ? '#ffe2d2' : col}" fill-rule="evenodd"/></g></g>`;
@@ -47,12 +50,25 @@ draw();
 const world = $('world'), pins = [...document.querySelectorAll('.pin')];
 
 // ---------- view ----------
+// While a finger or an animation moves the map, phones slide the finished picture and redraw it once it rests.
+const over = $('over'); over.innerHTML = '<g id="trace"></g>';
+let base = null, rest = 0, lastK = 0;
 function paint() {
   const w = stage.clientWidth, h = stage.clientHeight, k = view.k;
   view.x = Math.max(w * .3 - W * k, Math.min(w * .7, view.x)); view.y = Math.max(h * .3 - H * k, Math.min(h * .7, view.y));
+  $('trace').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`);
+  if (BB.lite && base) {
+    const r = k / base.k, dx = view.x - base.x * r, dy = view.y - base.y * r; clearTimeout(rest);
+    if (r > .55 && r < 1.9 && Math.abs(view.x - base.x) < w * .9 && Math.abs(view.y - base.y) < h * .9) { svg.style.transform = `translate(${dx}px,${dy}px) scale(${r})`; rest = setTimeout(commit, 130); return; }
+  }
+  commit();
+}
+function commit() {
+  clearTimeout(rest); const k = view.k; base = { ...view }; svg.style.transform = '';
   world.setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`);
   svg.classList.toggle('far', k < .62); svg.classList.toggle('mid', k >= .62 && k < .9); svg.classList.toggle('near', k >= .9);
-  const s = Math.min(1.25, Math.max(.62, k ** .5)) / k;
+  svg.classList.toggle('tiny', k < .2); if (k === lastK) return; lastK = k;
+  const s = Math.min(1.25, Math.max(small() ? .4 : .62, k ** .5)) / k;
   for (const p of pins) p.setAttribute('transform', `translate(${p.dataset.x} ${p.dataset.y}) scale(${s})`);
 }
 const min = () => Math.min(stage.clientWidth / W, stage.clientHeight / H) * .85;
@@ -76,7 +92,7 @@ const flyZone = z => fly(...mid(z), Math.min(2.2, Math.min(stage.clientWidth / z
 
 // ---------- pointer ----------
 const pts = new Map(); let moved = 0, gap = 0, downOn = null;
-const local = e => { const b = svg.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const local = e => { const b = stage.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 const spread = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 svg.addEventListener('pointerdown', e => { cancelAnimationFrame(anim); if (!pts.size) { moved = 0; downOn = e.target; } pts.set(e.pointerId, local(e)); svg.setPointerCapture(e.pointerId); if (pts.size === 2) { gap = spread(); moved = 99; } });
 svg.addEventListener('pointermove', e => {
@@ -115,8 +131,8 @@ const list = (a, tag = 'ul') => a?.length ? `<${tag}>${a.map(s => `<li>${esc(s)}
 const facts = o => { const r = Object.entries(o).filter(([, v]) => v != null && v !== '' && !(Array.isArray(v) && !v.length)); return r.length ? `<dl>${r.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(Array.isArray(v) ? v.join(', ') : typeof v === 'number' ? v.toLocaleString('en') : v)}</dd>`).join('')}</dl>` : ''; };
 const btns = a => a.length ? `<div class="links">${a.map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : '';
 const speech = e => (e.lines || []).map(l => `<blockquote>“${esc(l.text)}”<small>${esc(l.when)}</small></blockquote>`).join('') + para(e.speech);
-const top = (ic, name, sub, col) => `<div class="top" style="background:linear-gradient(135deg,${col},transparent)">${ic}<button id="close" aria-label="Close details">✕</button><h2>${esc(name)}</h2><small>${sub}</small></div>`;
-const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
+const top = (ic, name, sub, col) => `<div class="top" style="background:linear-gradient(135deg,${col},transparent)">${ic}<button id="grow" aria-label="Show more or less"></button><button id="close" aria-label="Close details">✕</button><h2>${esc(name)}</h2><small>${sub}</small></div>`;
+const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://bloodborne.fandom.com/wiki/Special:Search?query=${encodeURIComponent(name)}">Pictures on the wiki</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
 async function wirePicture(id, file, onset) {
   const box = $('pic'), im = box.querySelector('img'), art = box.querySelector('svg'), del = $('picdel'), msg = $('picmsg');
   const show = (u, own) => { im.src = u || ''; im.hidden = !u; if (art) art.style.display = u ? 'none' : ''; del.hidden = !own; onset?.(u); };
@@ -130,14 +146,15 @@ BB.zones.forEach(async z => { const u = await BB.pics.get('zone-' + z.id); if (u
 function showEntry(e) {
   const k = BB.kindOf(e), z = zone[e.zone], tick = `<label class="check"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
   let b = `<p style="margin-top:14px">${esc(e.short)}</p>${tick}`;
-  if (e.type === 'boss') b = picture(e.id, BB.plate(e, z.pal), e.name) + b;
+  const pictured = e.type === 'boss' || e.type === 'npc';
+  if (pictured) b = picture(e.id, e.type === 'boss' ? BB.plate(e, z.pal) : '', e.name) + b;
   if (e.type === 'boss') b += facts({ Status: e.optional ? 'Optional' : 'Required', Health: e.hp, 'Blood echoes': e.echoes, 'Weak to': e.weak, Drops: e.drops }) + sec('Lore', para(e.lore)) + sec('Encounter', para(e.encounter)) + sec('Phases', (e.phases || []).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('')) + sec('How to win', list(e.tips)) + sec('What it says', speech(e));
   else if (e.type === 'npc') b += facts({ Role: e.role }) + sec('Lore', para(e.lore)) + sec('Where to meet', para(e.encounter)) + sec('Quest steps', list(e.quest, 'ol')) + sec('Rewards', list(e.rewards)) + sec('How it ends', para(e.outcome)) + sec('What they say', speech(e));
   else if (e.type === 'item') b += (e.missable ? '<p class="warn">Can be missed.</p>' : '') + sec('What it does', para(e.effect)) + sec('Description', para(e.desc)) + sec('Where to find it', para(e.where)) + sec('Stats', facts(e.stats || {}));
   else b += para(e.desc);
   b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
   panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1]) + b;
-  if (e.type === 'boss') wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
+  if (pictured) wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
   $('tick').onchange = ev => { ev.target.checked ? found.add(e.id) : found.delete(e.id); save('atlas-found', [...found]); apply(); };
 }
 function showZone(z) {
@@ -158,6 +175,7 @@ function showNode(n) {
   panel.scrollTop = 0; fly(n.x, n.y, Math.max(view.k, 1.25));
 }
 function home() {
+  panel.classList.remove('tall');
   panel.classList.add('home');
   panel.innerHTML = `<div class="top"><h2>Choose a pin</h2><small>Lore, encounters and locations open here.</small></div><p style="margin-top:14px">Drag to move and scroll to zoom. Item pins appear as you get closer, and clicking open ground describes the zone. This guide contains full story spoilers.</p>` + sec('Main road through the night', btns(['cleric-beast', 'father-gascoigne', 'vicar-amelia', 'shadow-of-yharnam', 'rom', 'one-reborn', 'micolash', 'mergos-wet-nurse', 'gehrman'].map(s => items.find(e => e.type === 'boss' && e.id.includes(s))).filter(Boolean))) + sec('Reading the paths', `<ul class="key">${Object.entries(ROAD).map(([k, [c, d]]) => `<li><svg viewBox="0 0 60 10"><path d="M3 5h54" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${d}"/></svg>${LABEL[k]}</li>`).join('')}</ul><p>Arrows mark one-way routes. Click any line or junction for details.</p>`);
 }
@@ -169,7 +187,7 @@ function route() {
   panel.scrollTop = 0; $('side').classList.remove('open'); $('menu').setAttribute('aria-expanded', false); apply();
   if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z);
 }
-panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.step) step(+d.step); else if (e.target.closest('#close')) go(''); });
+panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.step) step(+d.step); else if (e.target.closest('#close')) go(''); else if (e.target.closest('#grow')) panel.classList.toggle('tall'); });
 
 // ---------- filters, zones, search ----------
 function apply() {
@@ -262,9 +280,10 @@ let busy = false;
 $('b3d').onclick = async () => {
   if (busy) return; busy = true; stop(); cancelAnimationFrame(anim); cancelAnimationFrame(walk);
   if (in3d()) { $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); return V3.leave(v => { view = v; svg.style.visibility = ''; paint(); busy = false; }); }
-  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
+  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, inset: () => small() && !panel.classList.contains('home') && !panel.classList.contains('tall') ? panel.offsetHeight : 0, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, lost: () => { V3 = null; busy = false; $('gl')?.remove(); svg.style.visibility = ''; $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); fit(); $('raise').textContent = 'This device ran out of graphics memory, so the map went back to 2D.'; $('raise').hidden = false; setTimeout(() => $('raise').hidden = true, 5000); }, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
   svg.style.visibility = 'hidden'; $('b3d').setAttribute('aria-pressed', true); $('layers').hidden = false; press(0); V3.layer(null); V3.enter(view, () => { busy = false; });
 };
-let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (s !== size) { size = s; if (sel || zone[location.hash.slice(1)]) paint(); else fit(); } }); ro.observe(stage);
-fit(); route(); addEventListener('hashchange', route);
+let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (!size) { size = s; return; } if (s !== size) { size = s; if (sel || zone[location.hash.slice(1)]) paint(); else fit(); } }); ro.observe(stage);
+fit(); if (small() && !location.hash.slice(1)) { const k = Math.max(view.k, .3); view = { k, x: stage.clientWidth / 2 - 900 * k, y: stage.clientHeight / 2 - 930 * k }; paint(); }
+route(); addEventListener('hashchange', route);
 }

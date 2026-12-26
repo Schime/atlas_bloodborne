@@ -1,7 +1,7 @@
 :root{color-scheme:dark;--bg:#15120f;--panel:#1e1a17;--raise:#2a2420;--line:#453a32;--ink:#efe6d8;--soft:#bcae9c;--blood:#d8483a;--bone:#e6d2ab;--serif:'IM Fell English',Georgia,serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html,body{height:100%}
+html,body{height:100%;overscroll-behavior:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Alegreya Sans','Segoe UI',sans-serif;display:flex;flex-direction:column;overflow:hidden}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;background:var(--raise);border:1px solid var(--line);border-radius:3px;min-height:40px;padding:4px 12px}
@@ -67,6 +67,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12p
 .links{display:flex;flex-wrap:wrap;gap:6px}.links button{text-align:left}
 .warn{color:#ff9b86}
 @media(max-width:1080px){main{grid-template-columns:minmax(0,1fr) 370px}#menu{display:block}#side{position:fixed;z-index:4;left:0;top:63px;bottom:0;width:270px;transform:translateX(-100%);visibility:hidden}#side.open{transform:none;visibility:visible}}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#map{transform-origin:0 0;overflow:visible}#gl{z-index:0}#grow{display:none}#panel,#side{overscroll-behavior:contain}.tiny [data-k=lamp],.tiny [data-k=npc]{display:none}button{touch-action:manipulation}
 @media(max-width:720px){h1{display:none}header{flex-wrap:wrap;gap:8px;padding:8px 12px}nav{order:3;width:100%}nav button{flex:1}#side{top:112px}#guide p{font-size:17px;margin:4px 0}.find{flex:1;width:auto}main{display:block;position:relative}#stage{height:100%}#panel{position:absolute;inset:auto 0 0;max-height:46%;border:0;border-top:1px solid var(--line);z-index:3;box-shadow:0 -10px 30px #000a}#panel.home{max-height:0;padding:0;overflow:hidden;border:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
@@ -76,3 +77,13 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:12p
 .sign{cursor:pointer}.sign text{text-anchor:middle;font:italic 15px 'Alegreya Sans',sans-serif;fill:#ffe0a8;stroke:#0c0a0c;stroke-width:4px;paint-order:stroke;stroke-linejoin:round}.sign:hover text{fill:#fff}.far .sign,.mid .sign,.noroads .sign,.noroads #causeways{display:none}
 .road.warp path:nth-child(1),.far .road.warp .arr,.mid .road.warp .arr{display:none}.road.warp path:not(.hit):not(.arr){stroke-width:3px;opacity:.6}.nowarps .warp,.nowarps .rite{display:none}
 @media(max-width:720px){#layers{flex-direction:row;overflow-x:auto;left:0;right:0;bottom:66px;padding:0 12px}#layers button{flex:none}}
+@media(max-width:720px){
+body{height:100dvh}.wide{display:none}nav button{min-height:44px;text-transform:capitalize}
+#panel{max-height:46%;padding-bottom:20px}#panel.tall{max-height:calc(100% - 12px)}#panel .top{padding:20px 18px 10px}#panel .top>svg{display:none}#panel h2{font-size:26px;margin-top:0}
+#grow{display:block;position:absolute;left:50%;top:0;transform:translateX(-50%);width:120px;min-height:24px;padding:0;border:0;background:none}#grow::before{content:'';display:block;width:48px;height:4px;margin:8px auto;border-radius:2px;background:var(--soft)}#close{top:8px}
+#guide{padding:8px 10px;top:8px;width:calc(100% - 16px)}#guide p{margin:6px 52px 6px 0}.row{gap:6px}.row .check{gap:6px;margin-left:auto}#gclose{position:absolute;right:8px;top:14px;min-width:44px;padding:4px;font-size:0}#gclose::before{content:'✕';font-size:16px}
+#router{top:8px;width:calc(100% - 16px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;padding:8px 10px}#rfrom{grid-area:1/2}#rswap{grid-area:1/3}#router label[for=rto]{grid-area:2/1}#rto{grid-area:2/2}#rclose{grid-area:2/3}#router[hidden]{display:none}
+#layers{scrollbar-width:none}#layers::-webkit-scrollbar{display:none}main:has(#panel:not(.home)) :is(#layers,#zoom){display:none}
+}
+@media(max-height:480px) and (orientation:landscape){header{padding:4px 12px}h1{display:none}main{grid-template-columns:minmax(0,1fr) 300px}#side{top:51px}#panel{padding-inline:12px}#panel .top{margin:0 -12px;padding:12px}#layers{flex-direction:row;overflow-x:auto;left:230px}}
+@media(pointer:coarse){.pin .ring{stroke-width:2.5}button,.btn{min-height:44px}}

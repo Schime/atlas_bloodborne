@@ -4,14 +4,14 @@ BB.make3d = (host, hooks) => {
 const T = THREE, G = BB.graph, [W, H] = BB.world, V = (x, y, z) => new T.Vector3(x, y, z), rnd = BB.art.rng;
 const LV = BB.heights, up = id => LV[id] ?? 0, X = x => x - W / 2, Z = y => y - H / 2;
 const el = document.createElement('canvas'); el.id = 'gl'; el.tabIndex = 0; el.setAttribute('aria-label', 'Layered 3D map. Drag to turn, right-drag to move, scroll to zoom.'); host.prepend(el);
-const ren = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' });
+const ren = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: BB.lite ? 'default' : 'high-performance' });
 ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.75;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, 8, 16000), world = new T.Group(), marks = new T.Group(); scene.add(world, marks);
 scene.background = new T.Color('#1a212c'); scene.fog = new T.FogExp2('#232c39', .00017);
 
 // ---------- light ----------
 scene.add(new T.HemisphereLight('#a9b8d2', '#4a4442', 2.1));
-const moonlight = new T.DirectionalLight('#dfe7fb', 3.6); moonlight.position.set(-1500, 2600, -1300); moonlight.castShadow = true; moonlight.shadow.mapSize.set(4096, 4096); moonlight.shadow.bias = -.0006; moonlight.shadow.normalBias = 1.5;
+const moonlight = new T.DirectionalLight('#dfe7fb', 3.6); moonlight.position.set(-1500, 2600, -1300); moonlight.castShadow = true; moonlight.shadow.mapSize.set(BB.lite ? 2048 : 4096, BB.lite ? 2048 : 4096); moonlight.shadow.bias = -.0006; moonlight.shadow.normalBias = 1.5;
 Object.assign(moonlight.shadow.camera, { left: -2100, right: 2100, top: 1900, bottom: -1900, near: 100, far: 6500 }); scene.add(moonlight);
 const ember = new T.DirectionalLight('#d8a888', .5); ember.position.set(1800, 500, 1400); scene.add(ember);
 
@@ -29,6 +29,8 @@ const slate = paint(256, 256, (g, w, h) => { const r = rnd('slate'); for (let y 
 const puff = paint(128, 128, g => { const d = g.createRadialGradient(64, 64, 0, 64, 64, 64); d.addColorStop(0, 'rgba(255,255,255,1)'); d.addColorStop(.35, 'rgba(255,255,255,.35)'); d.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = d; g.fillRect(0, 0, 128, 128); });
 const std = o => new T.MeshStandardMaterial({ roughness: .92, metalness: 0, ...o }), face = (s, c, r, l) => { const [map, em] = facade(s, c, r, l); return std({ map, emissiveMap: em, emissive: '#ffffff', emissiveIntensity: .95, bumpMap: map, bumpScale: 1.2 }); };
 const MAT = { houseA: face('a', 6, 4, .13), houseB: face('b', 5, 5, .09), dark: face('c', 5, 5, .015), tall: face('d', 3, 8, .08), nave: face('e', 9, 2, .4), slate: std({ map: slate, bumpMap: slate, bumpScale: 1.5, roughness: .7, side: 2 }), stone: std({ map: paint(256, 256, (g, w, h) => { const r = rnd('st'); g.fillStyle = '#8b8781'; g.fillRect(0, 0, w, h); stains(g, w, h, r, 18); grit(g, w, h, r, 9000, 40, 210, .2, 3); }) }), rock: std({ map: stone, bumpMap: stone, bumpScale: 5, flatShading: true }), bark: std({ color: '#2b241f' }), leaf: std({ color: '#ffffff', roughness: 1, flatShading: true }), glow: new T.MeshBasicMaterial({ color: '#ffb45e' }), pale: std({ color: '#e8e6f2', emissive: '#5a5c74' }), water: new T.MeshPhysicalMaterial({ color: '#0d1b24', roughness: .12, metalness: .55, clearcoat: 1 }), blood: new T.MeshPhysicalMaterial({ color: '#3a0705', roughness: .15, metalness: .4, clearcoat: 1 }) };
+
+if (BB.lite) for (const m of Object.values(MAT)) if (m.bumpMap) m.bumpMap = null;
 
 // ---------- geometry ----------
 const lift = (g, y = .5) => g.translate(0, y, 0);
@@ -97,7 +99,7 @@ for (const z of BB.zones) {
     const sg = new T.BufferGeometry(); sg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); sg.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); sg.setIndex(ix); sg.computeVertexNormals(); rock.side = 2; const sm = new T.Mesh(sg, rock); sm.castShadow = sm.receiveShadow = true; g.add(sm);
   }
   const k = new Kit(); k.dark = tint(z.pal[1], .8).multiplyScalar(.32);
-  for (const s of BB.art.scenery(z)) { k.col = col.clone().multiplyScalar(.75 + R() * .5); k.at(X(s.x), Z(s.y), s.a); PROP[s.kind](k, s.r, R, z); }
+  for (const s of BB.art.scenery(z)) { if (BB.lite && s.r < 9) continue; k.col = col.clone().multiplyScalar(.75 + R() * .5); k.at(X(s.x), Z(s.y), s.a); PROP[s.kind](k, s.r, R, z); }
   for (const n of Object.values(G.nodes)) if (n.zone === z) { k.col = col.clone().multiplyScalar(1.15); k.at(X(n.x), Z(n.y), BB.plans.turn(n) * Math.PI / 180, .92); ROOM[BB.plans.kind(n.name)]?.(k, R, z); }
   k.build(g);
   for (const e of G.edges) if (e.inside && G.nodes[e.from].zone === z) { const p = course(e); p.forEach(q => q.y -= up(z.id)); g.add(ribbon(p, e.kind === 'path' ? 15 : 9, road)); }
@@ -130,17 +132,21 @@ for (const z of BB.zones) { const [t, r] = words(z.name, z.pal[2], 72), s = spri
 for (const n of Object.values(G.nodes)) { const [t, r] = words(n.name, '#efe6d8', 40), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.02 * r, .02, 1); s.renderOrder = 7; s.userData = { node: n.key }; names.push(put(s, n.x, n.y, n.zone.id, 12)); }
 
 // ---------- camera ----------
-const st = { x: 0, y: 0, z: 0, d: 3600, az: 0, po: .0001, rise: .002 }; let locked = false, dirty = true, on = false, tween = null, only = null, sel = null;
-const HOME = { x: 0, y: 150, z: 60, get d() { return Math.max(3500, 5000 / cam.aspect); }, az: -.3, po: .98 };
+const st = { x: 0, y: 0, z: 0, d: 3600, az: 0, po: .0001, rise: .002 }; const frus = new T.Frustum(), ball = new T.Sphere(); let ratio = Math.min(devicePixelRatio, BB.lite ? 1.5 : 2), slow = 0, lastT = 0, shift = 0, locked = false, dirty = true, on = false, tween = null, only = null, sel = null;
+const HOME = { get x() { return cam.aspect < .8 ? -420 : 0; }, y: 150, z: 60, get d() { return Math.min(6400, Math.max(3500, 5000 / cam.aspect)); }, az: -.3, po: .98 };
 function layout() {
   world.scale.y = st.rise; const s = Math.sin(st.po); cam.position.set(st.x + st.d * s * Math.sin(st.az), st.y * st.rise + st.d * Math.cos(st.po), st.z + st.d * s * Math.cos(st.az)); cam.up.set(0, 1, 0); if (st.po < .02) cam.up.set(-Math.sin(st.az), 0, -Math.cos(st.az)); cam.lookAt(st.x, st.y * st.rise, st.z);
-  const near = Math.max(.62, Math.min(1, 1500 / st.d));
-  for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (u.e.type === 'boss' || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); }
+  scene.fog.density = .00017 * Math.min(1, 3400 / st.d);
+  cam.updateMatrixWorld(); frus.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  for (const k in zones) { const b = zones[k].userData.z.box; ball.center.set(X(b[0] + b[2] / 2), up(k) * st.rise, Z(b[1] + b[3] / 2)); ball.radius = Math.hypot(b[2], b[3]) / 2 + 220; zones[k].visible = (!only || only.has(k)) && (ren.shadowMap.needsUpdate || frus.intersectsSphere(ball)); }
+  const slim = host.clientWidth <= 720, inset = hooks.inset(); if (inset !== shift) { shift = inset; const w = host.clientWidth, h = host.clientHeight; inset ? cam.setViewOffset(w, h, 0, inset / 2, w, h) : cam.clearViewOffset(); }
+  const near = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d));
+  for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); }
 }
 const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 function to(goal, ms, done) { const from = { ...st }, t0 = performance.now(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), q = ease(p); for (const k in goal) st[k] = from[k] + (goal[k] - from[k]) * q; dirty = true; if (goal.rise !== undefined) ren.shadowMap.needsUpdate = true; if (p >= 1) { tween = null; done?.(); } }; }
-function frame(t) { if (!on) return; tween?.(t); trip?.(t); if (dirty) { layout(); ren.render(scene, cam); dirty = false; } requestAnimationFrame(frame); }
-const size = () => { const w = host.clientWidth, h = host.clientHeight; ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
+function frame(t) { if (!on) return; tween?.(t); trip?.(t); if (dirty) { layout(); ren.render(scene, cam); dirty = false; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
+const size = () => { shift = -1; const w = host.clientWidth, h = host.clientHeight; ren.setPixelRatio(ratio); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
 const rs = new ResizeObserver(() => on && size()); rs.observe(host);
 const elev = (x, y) => { let b = null, m = 1e9; for (const z of BB.zones) { const [a, c, w, h] = z.box, d = Math.hypot(Math.max(a - x, 0, x - a - w), Math.max(c - y, 0, y - c - h)); if (d < m) { m = d; b = z; } } return up(b.id); };
 
@@ -151,6 +157,7 @@ const spin = (dx, dy) => { st.az -= dx * .005; st.po = Math.max(.05, Math.min(1.
 const span = () => { const [a, b] = [...pt.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
 const ray = new T.Raycaster(), pick = p => { ray.setFromCamera(new T.Vector2(p[0] / el.clientWidth * 2 - 1, 1 - p[1] / el.clientHeight * 2), cam); return ray.intersectObjects(marks.children.filter(m => m.visible && m.userData.p)).sort((a, b) => b.object.renderOrder - a.object.renderOrder)[0]?.object.userData; };
 el.addEventListener('contextmenu', e => e.preventDefault());
+el.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; hooks.lost(); });
 el.addEventListener('pointerdown', e => { if (locked) return; tween = null; trip = null; hooks.touch(); if (!pt.size) { moved = 0; btn = e.button || (e.shiftKey ? 2 : 0); } pt.set(e.pointerId, loc(e)); el.setPointerCapture(e.pointerId); if (pt.size === 2) { gap = span(); moved = 99; } });
 el.addEventListener('pointermove', e => { const p = loc(e), o = pt.get(e.pointerId); if (!o) { const u = pick(p); el.style.cursor = u ? 'pointer' : 'grab'; return hooks.tip(u?.e ? [u.e.name, u.e.short] : u?.node ? [G.nodes[u.node].name, 'Click for ways on from here'] : null, p); } const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.hypot(dx, dy); pt.set(e.pointerId, p); if (moved < 5) return; hooks.tip(null); if (pt.size === 2) { const g = span(); zoom(gap / g); gap = g; pan(dx / 2, dy / 2); } else btn ? pan(dx, dy) : spin(dx, dy); });
 const end = e => { if (!pt.delete(e.pointerId) || pt.size || moved > 5 || e.type === 'pointercancel') return; const u = pick(loc(e)); if (u) hooks.open(u.id || u.zone, u.node); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);

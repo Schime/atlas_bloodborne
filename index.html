@@ -12,7 +12,7 @@
 <header>
   <button id="menu" aria-expanded="false" aria-controls="side">Filters</button>
   <h1>Yharnam night atlas</h1>
-  <nav><button id="bjourney" aria-pressed="false">Follow the journey</button><button id="broute" aria-pressed="false">Find a route</button><button id="b3d" aria-pressed="false">3D layers</button></nav>
+  <nav><button id="bjourney" aria-pressed="false"><span class="wide">Follow the </span>journey</button><button id="broute" aria-pressed="false"><span class="wide">Find a </span>route</button><button id="b3d" aria-pressed="false">3D<span class="wide"> layers</span></button></nav>
   <div class="find"><input id="q" type="search" placeholder="Search bosses, items, places" aria-label="Search the atlas" autocomplete="off"><div id="hits" role="listbox" hidden></div></div>
 </header>
 <main>
@@ -27,6 +27,7 @@
   </aside>
   <section id="stage" aria-label="Map">
     <svg id="map" tabindex="0" role="application" aria-label="Interactive map. Drag to pan, scroll or use plus and minus to zoom."></svg>
+    <svg id="over" aria-hidden="true"></svg>
     <div id="layers" hidden role="group" aria-label="Layers"></div><p id="raise" hidden>Raising the city</p>
     <div id="tip" hidden></div>
     <form id="router" hidden aria-label="Route finder"><label for="rfrom">From</label><select id="rfrom"></select><label for="rto">To</label><select id="rto"></select><button type="button" id="rswap">Swap</button><button type="button" id="rclose">Close</button></form>

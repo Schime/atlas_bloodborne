@@ -1,14 +1,14 @@
 // Original bird's-eye cartography. Land follows the rooms and streets; roofs, trees and rocks are packed around them.
 {
 const rng = s => { let a = [...s].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619), 2166136261); return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const f = n => n.toFixed(1), near = (S, x, y) => { let d = 1e9, a = 0; for (const p of S) { const q = Math.hypot(x - p[0], y - p[1]) - p[2]; if (q < d) { d = q; a = p[3]; } } return [d, a]; };
+const f = n => n.toFixed(1), near = (S, x, y) => { let d = 1e9, a = 0; for (const p of S) { const u = x - p[0], v = y - p[1], q = Math.sqrt(u * u + v * v) - p[2]; if (q < d) { d = q; a = p[3]; } } return [d, a]; };
 const field = {};
 function shape(z) {
   if (field[z.id]) return field[z.id];
   const [x, y, w, h] = z.box, solid = BB.plans.solids(z), pins = BB.entries.filter(e => e.zone === z.id).map(e => [x + e.x / 100 * w, y + e.y / 100 * h, 0, 0]);
-  const r = rng(z.id), p1 = r() * 9, p2 = r() * 9, land = (px, py) => {
+  const r = rng(z.id), p1 = r() * 9, p2 = r() * 9, land = (px, py, d = near(solid, px, py)[0]) => {
     const n = Math.sin(px / 31 + p1) * 7 + Math.sin(py / 27 + p2) * 7 + Math.sin((px + py) / 13) * 3;
-    return Math.max(Math.min(near(solid, px, py)[0] - 48, near(pins, px, py)[0] - 30) + n, Math.max(x - 14 - px, px - x - w - 14, y - 14 - py, py - y - h - 14) + n * .5);
+    return Math.max(Math.min(d - 48, near(pins, px, py)[0] - 30) + n, Math.max(x - 14 - px, px - x - w - 14, y - 14 - py, py - y - h - 14) + n * .5);
   };
   return field[z.id] = { solid, land };
 }
@@ -63,8 +63,8 @@ function scenery(z) {
   const { solid, land } = shape(z), R = rng(z.id + 'top'), [x, y, w, h] = z.box, put = [], small = /graves|flowers/.test(z.motif), items = [];
   const cell = new Map(), hit = (px, py, r) => { const i = px / 40 | 0, j = py / 40 | 0; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of cell.get((i + a) + ',' + (j + b)) || []) if (Math.hypot(px - q[0], py - q[1]) < (r + q[2]) * .84) return true; return false; };
   for (const r of small ? [15, 9, 7] : [23, 18, 14, 10, 7]) for (let n = 0, m = w * h / (r * r) * 1.5; n < m; n++) {
-    const px = x - 14 + R() * (w + 28), py = y - 14 + R() * (h + 28); if (land(px, py) > -r * .5) continue;
-    const [d, a] = near(solid, px, py); if (d < r * .82 || hit(px, py, r)) continue;
+    const px = x - 14 + R() * (w + 28), py = y - 14 + R() * (h + 28); if (hit(px, py, r)) continue; // cheapest test first
+    const [d, a] = near(solid, px, py); if (d < r * .82 || land(px, py, d) > -r * .5) continue;
     const k = (px / 40 | 0) + ',' + (py / 40 | 0); if (!cell.has(k)) cell.set(k, []); cell.get(k).push([px, py, r]); items.push([px, py, r, a]);
   }
   const pick = MIX[z.motif];
