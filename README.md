@@ -85,7 +85,7 @@ js/plates.js        Boss emblems and saved pictures
 js/app.js           Interface, search, journey and flat map
 js/world3d.js       Layered 3D view
 vendor/             three.js r158
-photos/             Optional boss and character pictures
+photos/             Optional boss pictures
 ```
 
 ## Edit the guide
@@ -104,9 +104,9 @@ Entries are plain JavaScript objects. Positions are percentages inside a zone, f
 
 Save the file and reload the page.
 
-## Boss and character pictures
+## Boss pictures
 
-Each boss has an original emblem, and characters have none. To show a picture of either, save an image in `photos/` using the file name listed in [photos/README.txt](photos/README.txt).
+Each boss has an original emblem. To replace one, save an image in `photos/` using the file name listed in [photos/README.txt](photos/README.txt).
 
 Git ignores those images by default, because anything committed becomes public. If you have the right to share a picture, add it with:
 

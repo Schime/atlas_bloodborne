@@ -132,7 +132,7 @@ const facts = o => { const r = Object.entries(o).filter(([, v]) => v != null && 
 const btns = a => a.length ? `<div class="links">${a.map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>` : '';
 const speech = e => (e.lines || []).map(l => `<blockquote>“${esc(l.text)}”<small>${esc(l.when)}</small></blockquote>`).join('') + para(e.speech);
 const top = (ic, name, sub, col) => `<div class="top" style="background:linear-gradient(135deg,${col},transparent)">${ic}<button id="grow" aria-label="Show more or less"></button><button id="close" aria-label="Close details">✕</button><h2>${esc(name)}</h2><small>${sub}</small></div>`;
-const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://bloodborne.fandom.com/wiki/Special:Search?query=${encodeURIComponent(name)}">Pictures on the wiki</a><a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
+const picture = (id, art, name) => `<figure id="pic">${art}<img alt="Your picture of ${esc(name)}" hidden></figure><div class="links pics"><label class="btn">Use my own picture<input type="file" accept="image/*" id="picfile"></label><button id="picdel" hidden>Remove picture</button>${name ? `<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent('Bloodborne ' + name)}">See pictures online</a><a class="btn" target="_blank" rel="noopener" href="https://www.artstation.com/search?sort_by=relevance&query=${encodeURIComponent('Bloodborne ' + name)}">Fan art on ArtStation</a><a class="btn" target="_blank" rel="noopener" href="https://www.deviantart.com/search?q=${encodeURIComponent('Bloodborne ' + name)}">Fan art on DeviantArt</a>` : ''}</div><p id="picmsg" class="warn" hidden></p>`;
 async function wirePicture(id, file, onset) {
   const box = $('pic'), im = box.querySelector('img'), art = box.querySelector('svg'), del = $('picdel'), msg = $('picmsg');
   const show = (u, own) => { im.src = u || ''; im.hidden = !u; if (art) art.style.display = u ? 'none' : ''; del.hidden = !own; onset?.(u); };
@@ -146,15 +146,14 @@ BB.zones.forEach(async z => { const u = await BB.pics.get('zone-' + z.id); if (u
 function showEntry(e) {
   const k = BB.kindOf(e), z = zone[e.zone], tick = `<label class="check"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
   let b = `<p style="margin-top:14px">${esc(e.short)}</p>${tick}`;
-  const pictured = e.type === 'boss' || e.type === 'npc';
-  if (pictured) b = picture(e.id, e.type === 'boss' ? BB.plate(e, z.pal) : '', e.name) + b;
+  if (e.type === 'boss') b = picture(e.id, BB.plate(e, z.pal), e.name) + b;
   if (e.type === 'boss') b += facts({ Status: e.optional ? 'Optional' : 'Required', Health: e.hp, 'Blood echoes': e.echoes, 'Weak to': e.weak, Drops: e.drops }) + sec('Lore', para(e.lore)) + sec('Encounter', para(e.encounter)) + sec('Phases', (e.phases || []).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('')) + sec('How to win', list(e.tips)) + sec('What it says', speech(e));
   else if (e.type === 'npc') b += facts({ Role: e.role }) + sec('Lore', para(e.lore)) + sec('Where to meet', para(e.encounter)) + sec('Quest steps', list(e.quest, 'ol')) + sec('Rewards', list(e.rewards)) + sec('How it ends', para(e.outcome)) + sec('What they say', speech(e));
   else if (e.type === 'item') b += (e.missable ? '<p class="warn">Can be missed.</p>' : '') + sec('What it does', para(e.effect)) + sec('Description', para(e.desc)) + sec('Where to find it', para(e.where)) + sec('Stats', facts(e.stats || {}));
   else b += para(e.desc);
   b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
   panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1]) + b;
-  if (pictured) wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
+  if (e.type === 'boss') wirePicture(e.id, ['jpg', 'png', 'webp', 'jpeg'].map(x => `photos/${e.id}.${x}`));
   $('tick').onchange = ev => { ev.target.checked ? found.add(e.id) : found.delete(e.id); save('atlas-found', [...found]); apply(); };
 }
 function showZone(z) {

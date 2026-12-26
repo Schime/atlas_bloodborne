@@ -1,7 +1,7 @@
-Boss and character pictures
-===========================
+Boss pictures
+=============
 Save your own screenshots or images you have the right to use here, named as below.
-JPG, PNG, WEBP or JPEG all work. Reload the map and they fill the detail panel.
+JPG, PNG, WEBP or JPEG all work. Reload the map and they fill the boss panel.
 
 Fan art belongs to its artist. Ask before saving a piece here, and credit them if you share the map.
 
@@ -42,36 +42,3 @@ boss-abhorrent-beast.jpg                                Abhorrent Beast
 boss-loran-darkbeast.jpg                                Loran Darkbeast
 boss-brainsucker.jpg                                    Brainsucker
 boss-maneater-boar.jpg                                  Maneater Boar
-
-npc-the-plain-doll.jpg                                  The Plain Doll
-npc-gehrman.jpg                                         Gehrman
-npc-messengers.jpg                                      Messengers
-npc-blood-minister.jpg                                  Blood Minister
-npc-iosefka.jpg                                         Iosefka
-npc-impostor-iosefka.jpg                                Impostor Iosefka
-npc-gilbert.jpg                                         Gilbert
-npc-gascoignes-daughter.jpg                             Gascoigne's Daughter
-npc-lonely-old-woman.jpg                                Lonely Old Woman
-npc-eileen-the-crow.jpg                                 Eileen the Crow
-npc-henryk.jpg                                          Henryk
-npc-oedon-chapel-dweller.jpg                            Oedon Chapel Dweller
-npc-arianna.jpg                                         Arianna
-npc-narrow-minded-man.jpg                               Narrow-minded Man
-npc-alfred.jpg                                          Alfred
-npc-bloody-crow-of-cainhurst.jpg                        Bloody Crow of Cainhurst
-npc-djura.jpg                                           Djura
-npc-valtr.jpg                                           Valtr
-npc-suspicious-beggar.jpg                               Suspicious Beggar
-npc-provost-willem.jpg                                  Provost Willem
-npc-yurie-the-last-scholar.jpg                          Yurie, the Last Scholar
-npc-damian-mensis-scholar.jpg                           Damian, Mensis Scholar
-npc-adella.jpg                                          Adella
-npc-annalise.jpg                                        Annalise, Queen of the Vilebloods
-npc-patches-the-spider.jpg                              Patches the Spider
-npc-edgar-choir-intelligencer.jpg                       Edgar, Choir Intelligencer
-npc-simon-the-harrowed.jpg                              Simon the Harrowed
-npc-yamamura-the-wanderer.jpg                           Yamamura the Wanderer
-npc-brador.jpg                                          Brador
-npc-adeline.jpg                                         Adeline
-npc-clocktower-patients.jpg                             Clocktower Patients
-npc-fishing-hamlet-priest.jpg                           Fishing Hamlet Priest
