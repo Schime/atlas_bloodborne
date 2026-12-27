@@ -17,7 +17,9 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Find a route:** point at a lamp to see its photo and the way to it, then click two lamps for directions and the keys you need.
 - **Hunt this boss:** walks the way to a boss from your nearest lit lamp, then the boss rises.
 - **The night:** an Insight slider. The moon reddens as it rises, and from 40 the lesser Amygdalas show themselves on the buildings.
-- **Fog of the hunt:** mist covers the places and clears around lit lamps and defeated bosses. It is off until you switch it on.
+- **Fog of the hunt:** mist covers the places, parts around whatever you find and leaves a place for good once it is complete. It is off until you switch it on.
+- **Progress in each zone:** click a zone for its percentage, a checklist you can tick, and what to do next. It tells you what to do before the chance is gone, what has to wait and for what, and where to go first when a zone is still closed.
+- **Points of no return:** bosses and items warn you about everything they end. After a tick, a notice says what has opened up and what is lost.
 - **Tonight's hunt:** choose several bosses in a list or on the map and get the best order, the ways between them and what you need.
 - **Hunter's card:** a picture of your progress to save or share. It is drawn on your device.
 - **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
@@ -83,7 +85,9 @@ data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
 data/watcher.js     The small Amygdala picture
+data/when.js        What each entry needs first, and what ends its chance
 js/store.js         Saves progress in the browser, and the one place to connect a database
+js/zones.js         Works out what can be done now, later or no longer in each zone
 js/board.js         Draws the flat map as picture tiles on phones
 js/touch.js         Names that make room, picking pins, double taps and gliding
 js/routes.js        Route graph, route finder and zone heights

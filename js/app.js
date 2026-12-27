@@ -65,7 +65,8 @@ const look = () => ({ roads: $('showroads').checked, warps: $('showwarps').check
 const board = BB.lite ? BB.board({ stage, before: svg, art: still, look, moved: () => board.paint(view), roads: G.edges.filter(e => e.kind !== 'warp' && !e.rite && (e.inside || e.oneway)).map(e => { const a = G.nodes[e.from], b = G.nodes[e.to], [color, dash] = ROAD[e.kind] || ROAD.path; return { d: e.d, inside: e.inside, color, dash: dash.split(' ').filter(Boolean).map(Number), m: String(e.m).split(',').map(Number), arrow: e.oneway && { a: Math.atan2(b.y - a.y, b.x - a.x) } }; }) }) : null;
 // If a browser cannot turn the drawing into a picture, the live drawing comes back.
 if (board) board.fail = () => { svg.classList.remove('lite'); $('ground').innerHTML = still(true); night.unlite(); };
-const night = BB.night({ svg, over, host: board && $('board'), items, at, found, changed: () => V3?.night() });
+const track = BB.tracker(found);
+const night = BB.night({ svg, over, host: board && $('board'), items, at, found, whole: z => track.zone(z).complete, changed: () => V3?.night() });
 // On phones the live layer is a little larger than the screen, so pins do not pop in at the edges while it slides.
 let edge = [0, 0]; const sizeUp = () => { if (!board) return; edge = [stage.clientWidth * .25 | 0, stage.clientHeight * .25 | 0]; svg.style.cssText += `;width:${stage.clientWidth + 2 * edge[0]}px;height:${stage.clientHeight + 2 * edge[1]}px;margin:-${edge[1]}px 0 0 -${edge[0]}px`; }; sizeUp();
 // The chosen boss stands over its pin. It is a page element of its own, so it stays smooth while the map moves.
@@ -141,7 +142,7 @@ let anim = 0;
 let V3 = null; const in3d = () => V3 && V3.on;
 // How much of the map the resting panel covers on a phone. Opening it further does not move the map.
 // Before anything new opens: forget a waiting tap, an open pin list and a panel that is still on its way out.
-const settled = auto => { taps.cancel(); unask(); quarry = null; planned = false; endPick(); if (!auto) showNightBox(false); tonight = null; badge([]); $('omen').hidden = true; if ($('trace').classList.contains('blood')) { $('trace').innerHTML = ''; $('trace').classList.remove('blood'); cancelAnimationFrame(walk); V3?.wipe(); } if (landing) plain(); };
+const settled = auto => { hush(); taps.cancel(); unask(); quarry = null; planned = false; endPick(); if (!auto) showNightBox(false); tonight = null; badge([]); $('omen').hidden = true; if ($('trace').classList.contains('blood')) { $('trace').innerHTML = ''; $('trace').classList.remove('blood'); cancelAnimationFrame(walk); V3?.wipe(); } if (landing) plain(); };
 const PEEK = .46, sheetH = () => small() && !panel.classList.contains('home') ? Math.min(panel.offsetHeight, stage.clientHeight * PEEK) : 0;
 function fly(cx, cy, k, ms = 450, lift = 0) {
   if (in3d()) return V3.fly(cx, cy, k, lift);
@@ -262,7 +263,7 @@ async function warm() {
 const tickFor = e => `<label class="check tick"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
 function wireTick(e) { $('tick').onchange = ev => { BB.store.mark(e.id, ev.target.checked); if (e.type === 'boss') slay(e, ev.target.checked); }; $('tick').dataset.id = e.id; if (e.type === 'boss') $('pic').classList.toggle('dead', found.has(e.id)); }
 // Ticks from this tab, another tab or, later, another device.
-BB.store.watch(mine => { apply(); night.sync(); fogSay(); tickStops(); if (pick === 'prey') { for (const i of chosen) if (found.has(i)) chosen.delete(i); showPrey(); } const t = $('tick'); if (mine || !t || t.checked === found.has(t.dataset.id)) return; t.checked = found.has(t.dataset.id); $('pic')?.classList.toggle('dead', t.checked); if (called) ghost.classList.toggle('dead', found.has(called.id)); });
+BB.store.watch(mine => { news(mine); apply(); zoneBar(); night.sync(); fogSay(); tickStops(); if (pick === 'prey') { for (const i of chosen) if (found.has(i)) chosen.delete(i); showPrey(); } const t = $('tick'); if (mine || !t || t.checked === found.has(t.dataset.id)) return; t.checked = found.has(t.dataset.id); $('pic')?.classList.toggle('dead', t.checked); if (called) ghost.classList.toggle('dead', found.has(called.id)); });
 const lampPhoto = (e, small = true) => e.type === 'lamp' ? `<img alt="" src="photos/lamps-web/${small ? 'small/' : ''}${e.id}.webp" data-next="photos/lamps/${e.id.slice(5)}.png">` : '';
 // A photo that is not there yet falls back to the original file, then steps aside.
 document.addEventListener('error', e => { const m = e.target; if (m.tagName !== 'IMG' || m.dataset.next === undefined) return; const n = m.dataset.next; delete m.dataset.next; if (n) { m.dataset.next = ''; m.src = n; } else m.closest('#lampshot') ? m.closest('#lampshot').remove() : m.remove(); }, true);
@@ -270,7 +271,7 @@ function showEntry(e) {
   const k = BB.kindOf(e), z = zone[e.zone], tick = tickFor(e);
   let b = `<p style="margin-top:14px">${esc(e.short)}</p>`;
   if (e.type === 'lamp') b = `<figure id="lampshot"><img alt="${esc(e.name)}" src="photos/lamps-web/${e.id}.webp" data-next="photos/lamps/${e.id.slice(5)}.png"></figure>` + b;
-  if (e.type === 'boss') b = picture(BB.plate(e, z.pal), e.name, e.id) + `<button class="hunt" data-hunt="${esc(e.id)}"><b>Hunt this boss</b><small>${huntStart(e).lit ? 'Walk there from your nearest lit lamp' : 'Walk there from the closest way in'}</small></button>` + b;
+  b = '<div id="when"></div>' + b; if (e.type === 'boss') b = picture(BB.plate(e, z.pal), e.name, e.id) + `<button class="hunt" data-hunt="${esc(e.id)}"><b>Hunt this boss</b><small>${huntStart(e).lit ? 'Walk there from your nearest lit lamp' : 'Walk there from the closest way in'}</small></button>` + b;
   if (e.type === 'boss') b += facts({ Status: e.optional ? 'Optional' : 'Required', Health: e.hp, 'Blood echoes': e.echoes, 'Weak to': e.weak, Drops: e.drops }) + sec('Lore', para(e.lore)) + sec('Encounter', para(e.encounter)) + sec('Phases', (e.phases || []).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('')) + sec('How to win', list(e.tips)) + sec('What it says', speech(e));
   else if (e.type === 'npc') b += facts({ Role: e.role }) + sec('Lore', para(e.lore)) + sec('Where to meet', para(e.encounter)) + sec('Quest steps', list(e.quest, 'ol')) + sec('Rewards', list(e.rewards)) + sec('How it ends', para(e.outcome)) + sec('What they say', speech(e));
   else if (e.type === 'item') b += (e.missable ? '<p class="warn">Can be missed.</p>' : '') + sec('What it does', para(e.effect)) + sec('Description', para(e.desc)) + sec('Where to find it', para(e.where)) + sec('Stats', facts(e.stats || {}));
@@ -278,13 +279,92 @@ function showEntry(e) {
   b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
   panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1], tick) + b;
   if (e.type === 'boss') bossPicture(e.id);
-  wireTick(e);
+  wireTick(e); sayWhen(e.id);
 }
 function showZone(z) {
-  const here = items.filter(e => e.zone === z.id), of = t => here.filter(e => e.type === t);
-  panel.innerHTML = top('', z.name, esc(z.stage), z.pal[1]) + `<figure id="place"><img alt="${esc(z.name)}" decoding="sync" hidden></figure>` + `<p style="margin-top:14px">${esc(z.blurb)}</p>` + sec('Lore', para(z.lore)) + sec('Bosses', btns(of('boss'))) + sec('Characters', btns(of('npc'))) + sec('Lamps', btns(of('lamp'))) + sec('Enemies', list(z.enemies)) + sec('Ways in and out', ways(G.edges.filter(g => !g.inside && (G.nodes[g.from].zone === z || G.nodes[g.to].zone === z)), z)) + sec('Shortcuts and hidden ways', ways(G.edges.filter(g => g.inside && g.kind !== 'path' && G.nodes[g.from].zone === z))) + sec('Items', btns(of('item')));
-  placePicture(z);
+  panel.innerHTML = top('', z.name, esc(z.stage), z.pal[1]) + '<div id="far"></div>' + `<figure id="place"><img alt="${esc(z.name)}" decoding="sync" hidden></figure>` + `<div id="todo" data-z="${esc(z.id)}"></div>` + sec('About this place', `<p>${esc(z.blurb)}</p>`) + sec('Lore', para(z.lore)) + sec('Enemies', list(z.enemies)) + sec('Ways in and out', ways(G.edges.filter(g => !g.inside && (G.nodes[g.from].zone === z || G.nodes[g.to].zone === z)), z)) + sec('Shortcuts and hidden ways', ways(G.edges.filter(g => g.inside && g.kind !== 'path' && G.nodes[g.from].zone === z)));
+  placePicture(z); showTodo();
 }
+// ---------- progress in a zone ----------
+const DO = { boss: 'Defeat', npc: 'Meet', lamp: 'Light', item: 'Find' }, DOING = { boss: 'defeating', npc: 'meeting', lamp: 'lighting', item: 'finding' }, DONE = { boss: 'has fallen', npc: 'met', lamp: 'lit', item: 'collected' }, RANK = ['lamp', 'npc', 'item', 'boss'], TYPES = { boss: 'Bosses', npc: 'Characters', lamp: 'Lamps', item: 'Items' };
+const things = n => n === 1 ? '1 thing' : `${n} things`, places = n => n === 1 ? '1 place' : `${n} places`;
+const listed = (a, most = 4) => { const n = a.slice(0, most).map(e => e.name), rest = a.length - n.length; return rest ? `${n.join(', ')} and ${rest} more` : n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0]; };
+// What to do next for a zone: first what would soon be lost, then lamps, characters and items, and bosses last.
+// When nothing can be done there, the first step anywhere that brings it closer.
+function advice(zid) {
+  const p = track.zone(zid); if (!p.left) return null; const rank = e => (track.of(e.id).ends ? 0 : 10) + RANK.indexOf(e.type), here = p.now.length > 0;
+  let id = here ? p.now.slice().sort((a, b) => rank(a) - rank(b))[0].id : p.later.map(e => track.towards(e.id)).sort((a, b) => a.steps - b.steps)[0].id, before = null;
+  // Never send anyone past something they could still have. Do that first.
+  for (let i = 0; i < 6; i++) { const at = id, first = track.loses(at).find(e => track.of(e.id).is === 'now' && e.id !== at); if (!first) break; id = first.id; before = at; }
+  return { e: byId[id], here, before: before || track.of(id).ends || null };
+}
+const row = (e, sub) => `<li data-id="${esc(e.id)}"${found.has(e.id) ? ' class="done"' : ''}><label class="check"><input type="checkbox" data-mark="${esc(e.id)}" aria-label="${esc(e.name)}"${found.has(e.id) ? ' checked' : ''}></label><button data-go="${esc(e.id)}">${icon(BB.kindOf(e))}<span>${esc(e.name)}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
+const rows = (a, sub = () => '') => `<ul class="todo">${a.slice().sort((x, y) => RANK.indexOf(x.type) - RANK.indexOf(y.type)).map(e => row(e, sub(e))).join('')}</ul>`;
+const fold = (key, name, n, body, open) => `<details data-key="${esc(key)}"${open ? ' open' : ''}><summary>${name} <small>${n}</small></summary>${body}</details>`;
+function nextBox(zid, p) {
+  const a = advice(zid); if (!a) return p.found.length ? `<div class="next whole"><small>Zone complete</small><b>${p.lost.length ? 'Nothing more to do here' : 'Everything here is done'}</b><p>${p.lost.length ? `${things(p.lost.length)} can no longer be had in this playthrough.` : 'The mist has left this place for good.'}</p></div>` : '';
+  const { e, here, before } = a, away = e.zone !== zid, cost = track.loses(e.id), note = BB.when.ends[e.id];
+  return `<div class="next"><small>${here ? 'Do this next' : 'Nothing more to do here yet. First'}</small><b>${DO[e.type]} ${esc(e.name)}</b><p>${away ? `In ${esc(zone[e.zone].name)}. ` : ''}${before ? `Do it before ${DOING[byId[before].type]} ${esc(byId[before].name)}, or the chance is gone.` : here ? esc(e.short) : `That is the first step on the way. ${things(p.later.length)} still ${p.later.length === 1 ? 'waits' : 'wait'} here.`}</p>${note ? `<p class="warn">${esc(note)}</p>` : ''}${cost.length ? `<p class="warn">After this you can no longer get ${esc(listed(cost))}.</p>` : ''}<div class="links">${e.type === 'boss' ? `<button data-hunt="${esc(e.id)}">Hunt this boss</button>` : `<button data-way="${esc(e.id)}">Show the way</button>`}<button data-go="${esc(e.id)}">Details</button></div></div>`;
+}
+function progressBox(zid, p) {
+  const here = items.filter(e => e.zone === zid), pc = percent(p);
+  return `<div class="far"><b>${pc}%</b><span>${p.found.length} of ${p.all} done</span></div><div class="bar" role="progressbar" aria-label="Progress in this zone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><div class="counts">${Object.entries(TYPES).map(([t, n]) => { const a = here.filter(e => e.type === t); return a.length ? `<span>${n} <b>${a.filter(e => found.has(e.id)).length}/${a.length}</b></span>` : ''; }).join('')}</div>`;
+}
+const percent = p => p.found.length === p.all ? 100 : Math.min(99, Math.round(p.share * 100));
+let todoWait = 0;
+function showTodo() {
+  clearTimeout(todoWait); const box = $('todo'); if (!box) return; const zid = box.dataset.z, p = track.zone(zid), was = new Map([...box.querySelectorAll('details')].map(d => [d.dataset.key, d.open])), top0 = panel.getBoundingClientRect().top;
+  const mark = [...box.querySelectorAll('li')].filter(l => !l.classList.contains('done')).map(l => [l.dataset.id, l.getBoundingClientRect()]).find(([, r]) => r.height && r.top >= top0), focus = box.contains(document.activeElement) ? document.activeElement.dataset : null;
+  const waits = new Map(); for (const e of p.later) { const w = track.of(e.id).why; waits.set(w, [...(waits.get(w) || []), e]); }
+  const behind = track.behind(zid), urgent = p.now.filter(e => track.of(e.id).ends), calm = p.now.filter(e => !track.of(e.id).ends), until = e => { const b = byId[track.of(e.id).ends]; return `Before ${DOING[b.type]} ${esc(b.name)}`; };
+  $('far').innerHTML = progressBox(zid, p);
+  box.innerHTML = (behind.length ? `<div class="behind"><p>You must already have done ${things(behind.length)} here that ${behind.length === 1 ? 'is' : 'are'} not ticked: ${esc(listed(behind))}.</p><button data-behind="${esc(zid)}">Tick ${behind.length === 1 ? 'it' : 'them'}</button></div>` : '') + `<div id="next">${behind.includes(advice(zid)?.e) ? '' : nextBox(zid, p)}</div>`
+    + (urgent.length ? sec('Before it is too late', rows(urgent, until)) : '') + (calm.length ? sec('You can do now', rows(calm)) : '')
+    + (waits.size ? sec('Come back later', [...waits].map(([w, a], i) => fold(w, `After ${DOING[byId[w].type]} ${esc(byId[w].name)}`, a.length, (byId[w].zone !== zid ? `<div class="links"><button data-go="${esc(w)}">${esc(byId[w].name)}, ${esc(zone[byId[w].zone].name)}</button></div>` : '') + rows(a), was.get(w) ?? (!p.now.length && !i))).join('')) : '')
+    + (p.lost.length ? sec('Gone for this playthrough', fold('lost', 'Missed, unless you already have it', p.lost.length, rows(p.lost, e => { const b = byId[track.of(e.id).why]; return b ? `Lost with ${esc(b.name)}` : ''; }), was.get('lost'))) : '')
+    + (p.found.length ? sec('Done', fold('done', 'Ticked off', p.found.length, rows(p.found), was.get('done'))) : '');
+  // The list stays where the eye was.
+  const li = mark && box.querySelector(`li[data-id="${CSS.escape(mark[0])}"]`); if (li?.getBoundingClientRect().height) panel.scrollTop += li.getBoundingClientRect().top - mark[1].top;
+  if (focus) { const k = Object.keys(focus)[0], v = k && box.querySelector(`[data-${k}="${CSS.escape(focus[k])}"]`); if (v?.getBoundingClientRect().height) v.focus({ preventScroll: true }); else keepIn(); }
+}
+const keepIn = () => { const h = panel.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } };
+// After a tick the numbers change at once, but the row keeps its place for a moment, so a second tap never hits the next row.
+function zoneBar() {
+  for (const b of $('zones').querySelectorAll('button')) { const p = track.zone(b.dataset.z), s = b.lastChild; s.textContent = p.complete ? 'Complete' : p.found.length ? percent(p) + '%' : ''; b.classList.toggle('whole', p.complete); }
+  const w = $('when'); if (w) sayWhen(w.dataset.id); const box = $('todo'); if (!box) return; const p = track.zone(box.dataset.z); $('far').innerHTML = progressBox(box.dataset.z, p);
+  for (const l of box.querySelectorAll('li')) { const f = found.has(l.dataset.id); l.classList.toggle('done', f); l.querySelector('input').checked = f; } clearTimeout(todoWait); todoWait = setTimeout(showTodo, 1100);
+}
+// On a single entry: what it waits for, what ends its chance, and what it ends itself.
+function sayWhen(id) {
+  const w = $('when'), s = track.of(id), e = byId[id]; w.dataset.id = id; const say = (t, i) => `<p class="warn">${t}</p>${i ? btns([byId[i]]) : ''}`, cost = track.loses(id), note = BB.when.ends[id];
+  w.innerHTML = s.is === 'found' ? '' : (s.is === 'later' ? `<p class="wait">Not yet. First ${DO[byId[s.why].type].toLowerCase()} this:</p>${btns([byId[s.why]])}` : s.is === 'lost' ? say('Gone for this playthrough, unless you already have it. It was lost with:', s.why) : s.ends ? say(`Do it before ${DOING[byId[s.ends].type]} this, or the chance is gone:`, s.ends) : '') + (note ? say(esc(note)) : '') + (cost.length ? `<p class="warn">Point of no return. After ${DOING[e.type]} ${esc(e.name)} you can no longer get:</p>${btns(cost)}` : '');
+}
+// The way to anything, from the nearest lit lamp or else from a lamp in the same zone.
+function wayFor(id) {
+  const e = byId[id], goal = lampNode(e), to = l => { const n = lampNode(l), w = wayTo(n.key, goal.key); return w && { n, ...w }; }, best = a => a.map(to).filter(w => w && !w.legs.some(l => l.e.kind === 'warp')).sort((a, b) => a.cost - b.cost)[0];
+  const s = best(LAMPS.filter(l => found.has(l.id) && l !== e)) || best(LAMPS.filter(l => l.zone === e.zone && l !== e)); if (s && s.legs.length) openRouter(s.n.key, goal.key); else go(id);
+}
+// ---------- news after a tick ----------
+let known0 = track.snapshot(), whole0 = new Set(BB.zones.filter(z => track.zone(z.id).complete).map(z => z.id)), changedNow = null, wordWait = 0;
+function news(mine) {
+  const was = known0, wholes = whole0; track.read(); known0 = track.snapshot(); whole0 = new Set(BB.zones.filter(z => track.zone(z.id).complete).map(z => z.id)); hush(); if (!mine) return;
+  const ticked = items.filter(e => known0[e.id] === 'found' && was[e.id] !== 'found'); if (!ticked.length) return;
+  const opened = items.filter(e => known0[e.id] === 'now' && was[e.id] === 'later'), lost = items.filter(e => known0[e.id] === 'lost' && was[e.id] !== 'lost' && was[e.id] !== 'found'), z = [...whole0].find(i => !wholes.has(i));
+  if (z) { const p = track.zone(z), o = $('omen'); clearTimeout(omenWait); omenWait = setTimeout(() => { o.innerHTML = `<span>${p.lost.length ? 'Nothing more to do in' : 'Zone complete'}</span><b>${esc(zone[z].name)}</b>`; o.hidden = true; void o.offsetWidth; o.hidden = false; }, ticked[0].type === 'boss' ? 1500 : 200); }
+  if (!z && !opened.length && !lost.length) return; changedNow = { ticked, opened, lost };
+  const n = new Set(opened.map(e => e.zone)).size, head = z ? `${zone[z].name} is complete` : ticked.length > 1 ? `${ticked.length} things ticked` : ticked[0].type === 'boss' ? `${ticked[0].name} ${DONE.boss}` : `${ticked[0].name}, ${DONE[ticked[0].type]}`;
+  const w = $('word'); w.innerHTML = `<b>${esc(head)}</b><p>${[z ? night.fogged ? 'The mist lifts from it for good.' : '' : '', opened.length ? `${things(opened.length)} ${opened.length === 1 ? 'opens' : 'open'} up in ${places(n)}.` : '', lost.length ? `${things(lost.length)} can no longer be had.` : ''].filter(Boolean).join(' ')}</p><div class="links">${opened.length || lost.length ? '<button data-changed>See what changed</button>' : ''}<button data-hush>Close</button></div>`;
+  const r = stage.getBoundingClientRect(), under = [$('guide'), $('router')].reduce((m, g) => g.hidden ? m : Math.max(m, g.offsetTop + g.offsetHeight), 0), low = small() && panel.classList.contains('tall'); w.style.left = r.left + r.width / 2 + 'px'; w.style.top = low ? 'auto' : r.top + under + 10 + 'px'; w.style.bottom = low ? '12px' : 'auto'; w.style.maxWidth = Math.min(440, r.width - 20) + 'px';
+  // The banner speaks first.
+  const say = () => { w.hidden = false; wordWait = setTimeout(hush, 9000); }; if (z && !matchMedia('(prefers-reduced-motion:reduce)').matches) wordWait = setTimeout(say, (ticked[0].type === 'boss' ? 1500 : 200) + 2300); else say();
+}
+let omenWait = 0; function hush() { clearTimeout(wordWait); $('word').hidden = true; }
+$('word').onclick = e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.changed !== undefined) showChanged(); hush(); }; $('word').onpointerenter = $('word').onfocusin = () => clearTimeout(wordWait); $('word').onpointerleave = () => { clearTimeout(wordWait); wordWait = setTimeout(hush, 4000); };
+function showChanged() {
+  const { ticked, opened, lost } = changedNow, group = a => BB.zones.filter(z => a.some(e => e.zone === z.id)).map(z => `<h3>${esc(z.name)}</h3><div class="links">${a.filter(e => e.zone === z.id).map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>`).join('');
+  mode(''); callBoss(null); sel = null; apply(); panel.classList.remove('home'); panel.innerHTML = top('', 'What changed', `After ${ticked.length > 1 ? things(ticked.length) : esc(ticked[0].name)}`, '#5a1712') + (opened.length ? `<p class="wait" style="margin-top:14px">You can do now</p>${group(opened)}` : '') + (lost.length ? `<p class="warn" style="margin-top:18px">You can no longer get</p>${group(lost)}` : ''); panel.scrollTop = 0; keepIn();
+}
+panel.addEventListener('change', e => { const i = e.target.dataset.mark; if (i) BB.store.mark(i, e.target.checked); });
 const wayName = g => g.way ? BB.ways.NAME[g.way] : LABEL[g.kind];
 const wayBtn = g => `<button class="way" data-edge="${g.i}"><b style="color:${ROAD[g.kind][0]}">${wayName(g)}</b> ${esc(G.nodes[g.from].name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].name)}${g.inside ? '' : `<small>${esc(G.nodes[g.from].zone.name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].zone.name)}</small>`}</button>`;
 const ways = a => a.map(wayBtn).join('');
@@ -318,7 +398,7 @@ function route() {
   else if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z); else if (whole) pullBack();
   whole = false;
 }
-panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.hunt) hunt(byId[d.hunt]); else if (d.stop) toStop(d.stop); else if (d.prey) choosePrey(d.prey); else if (d.tonight !== undefined) e.target.closest('.stopbar') ? showTonight() : nightHunt(); else if (d.card !== undefined) openCard(); else if (d.lamp) listLamp(d.lamp, e); else if (d.pick !== undefined) openRouter(); else if (d.step) step(+d.step); else if (e.target.closest('#close')) putAway(); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
+panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.hunt) hunt(byId[d.hunt]); else if (d.way) wayFor(d.way); else if (d.behind) BB.store.mark(track.behind(d.behind).map(e => e.id), true); else if (d.stop) toStop(d.stop); else if (d.prey) choosePrey(d.prey); else if (d.tonight !== undefined) e.target.closest('.stopbar') ? showTonight() : nightHunt(); else if (d.card !== undefined) openCard(); else if (d.lamp) listLamp(d.lamp, e); else if (d.pick !== undefined) openRouter(); else if (d.step) step(+d.step); else if (e.target.closest('#close')) putAway(); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
 
 // ---------- the panel on phones ----------
 // It rests low, and its header can be dragged: up for the full text, down to put it away. A tap on the bar does the same.
@@ -370,8 +450,8 @@ function apply() {
 $('filters').innerHTML = Object.entries(BB.kinds).map(([k, v]) => `<button data-k="${k}">${icon(k)}<span>${v[0]}</span><span>${items.filter(e => BB.kindOf(e) === k).length}</span></button>`).join('');
 $('filters').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; off.has(k) ? off.delete(k) : off.add(k); save('atlas-off', [...off]); apply(); };
 $('hidefound').checked = load('atlas-hide', false); $('hidefound').onchange = e => { save('atlas-hide', e.target.checked); apply(); };
-$('zones').innerHTML = [['dream', 'The Dream'], ['waking', 'Waking world'], ['nightmare', 'Nightmares'], ['dlc', 'The Old Hunters'], ['depths', 'Below']].map(([r, t]) => `<h3>${t}</h3>` + BB.zones.filter(z => z.realm === r).map(z => `<button data-z="${z.id}"><i style="background:linear-gradient(135deg,${z.pal[2]},${z.pal[1]} 45%,${z.pal[0]})"></i>${esc(z.name)}</button>`).join('')).join('');
-$('zones').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.z); };
+$('zones').innerHTML = [['dream', 'The Dream'], ['waking', 'Waking world'], ['nightmare', 'Nightmares'], ['dlc', 'The Old Hunters'], ['depths', 'Below']].map(([r, t]) => `<h3>${t}</h3>` + BB.zones.filter(z => z.realm === r).map(z => `<button data-z="${z.id}"><i style="background:linear-gradient(135deg,${z.pal[2]},${z.pal[1]} 45%,${z.pal[0]})"></i>${esc(z.name)}<span></span></button>`).join('')).join('');
+zoneBar(); $('zones').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.z); };
 $('menu').onclick = () => $('menu').setAttribute('aria-expanded', $('side').classList.toggle('open'));
 const pool = [...BB.zones.map(z => ({ id: z.id, name: z.name, sub: 'Zone', text: (z.blurb + Object.keys(z.landmarks)).toLowerCase() })), ...items.map(e => ({ id: e.id, name: e.name, sub: `${BB.kinds[BB.kindOf(e)][0]}, ${zone[e.zone].name}`, text: [e.short, e.effect, e.where, e.drops, e.rewards].join(' ').toLowerCase() }))];
 let hi = 0;
@@ -492,10 +572,10 @@ function huntStart(e) {
 function rise() { const e = quarry; quarry = null; if (e) { callBoss(e); trace.classList.add('past'); } return e; }
 function hunt(e, stop) {
   const { n, legs, lit, on } = stop || huntStart(e), lamp = lampAt[n.key], z = zone[e.zone], needs = [...new Set(legs.map(l => l.e.needs).filter(Boolean))]; mode(''); callBoss(null); sel = e.id; apply(); panel.classList.remove('home');
-  panel.innerHTML = top(icon('boss'), e.name, `The hunt, ${esc(z.name)}`, '#5a1712', tickFor(e)) + (stop ? stopBar(e) : '') + picture(BB.plate(e, z.pal), e.name, e.id)
+  panel.innerHTML = top(icon('boss'), e.name, `The hunt, ${esc(z.name)}`, '#5a1712', tickFor(e)) + (stop ? stopBar(e) : '') + picture(BB.plate(e, z.pal), e.name, e.id) + '<div id="when"></div>'
     + (on ? sec('Set out from', `<p>${legs.length ? `Walk on from where ${esc(on.name)} fell.` : `Stay where you are. ${esc(e.name)} comes to the same place as ${esc(on.name)}.`}</p>`) : sec('Set out from', `<div class="lamps"><button data-go="${esc(lamp?.id || n.zone.id)}"><span class="shot">${icon('lamp')}${lamp ? lampPhoto(lamp) : ''}</span><span>${esc(spot(n))}<small>${lit ? 'Your nearest lit lamp' : lamp ? 'The closest way in. Your own lit lamps are used when they are near.' : esc(n.zone.name)}</small></span></button></div>`))
     + facts({ 'You need': needs, 'Weak to': e.weak, Health: e.hp }) + sec('The way', steps(legs)) + sec('How to win', list((e.tips || []).slice(0, 3))) + `<div class="links" style="margin-top:18px"><button ${stop ? 'data-stop' : 'data-hunt'}="${esc(e.id)}">Walk it again</button><button data-go="${esc(e.id)}">All about ${esc(e.name)}</button></div>`;
-  bossPicture(e.id); wireTick(e); panel.scrollTop = 0; quarry = e;
+  bossPicture(e.id); wireTick(e); sayWhen(e.id); panel.scrollTop = 0; quarry = e;
   const o = $('omen'); o.innerHTML = `<span>The hunt is on</span><b>${esc(e.name)}</b>`; o.hidden = true; void o.offsetWidth; o.hidden = false;
   travel(legs, lampNode(e), 1.25, () => { if (quarry === e) { rise(); aimBoss(e); } }, true);
 }
@@ -582,7 +662,7 @@ $('b3d').onclick = async () => {
 };
 // ---------- the night: Insight, fog and the Hunter's card ----------
 function showNightBox(on) { $('nightbox').hidden = !on; $('bnight').setAttribute('aria-expanded', on); }
-function fogSay() { const n = night.left(); $('fogsay').textContent = night.fogged ? n ? `${n} of ${BB.zones.length} places still lie in the mist. Light lamps and defeat bosses to clear it.` : 'The mist is gone. You have walked the whole night.' : ''; }
+function fogSay() { const n = night.left(); $('fogsay').textContent = night.fogged ? n ? `${n} of ${BB.zones.length} places still lie in the mist. It parts around whatever you find, and leaves a place for good when nothing is left to do there.` : 'The mist is gone. You have walked the whole night.' : ''; }
 const setInsight = v => { $('insightsay').textContent = night.insight(v); $('insight').value = night.level; $('insightnow').textContent = night.level; const next = BB.night.LEVELS.find(l => l[0] > night.level); $('insightnext').textContent = next ? `Next change at ${next[0]}.` : 'Nothing more is hidden from you.'; $('insight').style.setProperty('--p', night.level / 99); };
 $('bnight').onclick = () => { const on = $('nightbox').hidden; if (on) { unask(); $('tip').hidden = true; } showNightBox(on); }; $('nclose').onclick = () => { showNightBox(false); $('bnight').focus(); };
 $('insight').oninput = e => setInsight(e.target.value); $('insight').onchange = () => save('atlas-insight', night.level);

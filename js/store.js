@@ -32,7 +32,8 @@ BB.store = (() => {
   const now = at => Math.max(Date.now(), (at || 0) + 1);
   return {
     found, get place() { return data.place?.id ?? null; },
-    mark(id, on) { commit(() => data.marks[id] = { on: !!on, at: now(data.marks[id]?.at) }); },
+    // One id or a list of them.
+    mark(ids, on) { commit(() => { for (const id of [].concat(ids)) data.marks[id] = { on: !!on, at: now(data.marks[id]?.at) }; }); },
     setPlace(id) { commit(() => data.place = { id, at: now(data.place?.at) }); },
     dump: () => JSON.parse(JSON.stringify(data)),
     merge(d) { const changed = take(clean(d)); if (changed) { write(); tell(false); } return changed; },

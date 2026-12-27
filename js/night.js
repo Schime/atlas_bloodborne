@@ -29,7 +29,7 @@ function clouds() {
   g.putImageData(d, 0, 0); return cloud = c;
 }
 
-BB.night = ({ svg, over, host, items, at, found, changed }) => {
+BB.night = ({ svg, over, host, items, at, found, whole, changed }) => {
   const veil = svg.querySelector('#veil'); let level = 0, fogOn = false, fog = null, mark = '', view = null, box = null, moon = null, flatTint = null;
   veil.innerHTML = `<g id="fogs"></g><rect id="tint" x="-3000" y="-3000" width="9000" height="8000" fill="#4a0418" opacity="0"/><g id="watchers">${WATCHERS.map(([, x, y, w, m]) => `<image href="${BB.watcher}" width="${w}" height="${w * .774}" transform="translate(${x} ${y})${m ? ' scale(-1 1)' : ''} translate(${-w / 2} ${-w * .774})"/>`).join('')}</g>`;
   const red = () => Math.max(0, (level - 15) / 84);
@@ -46,8 +46,9 @@ BB.night = ({ svg, over, host, items, at, found, changed }) => {
   function paint(v) { view = v; if (roll) place(roll.c, X0, Y0, Q); if (!box) return; place(moon, MOON[0] - 300, MOON[1] - 300, .25); for (const c of box.querySelectorAll('.fog')) place(c, X0, Y0, Q); }
 
   // ---------- fog ----------
-  const own = BB.zones.map(z => ({ z, here: items.filter(e => e.zone === z.id), key: items.filter(e => e.zone === z.id && (e.type === 'lamp' || e.type === 'boss')) }));
-  const clear = o => o.z.id === 'hunters-dream' || o.key.length > 0 && o.key.every(e => found.has(e.id));
+  const own = BB.zones.map(z => ({ z, here: items.filter(e => e.zone === z.id) }));
+  // The Dream is home and never lies in the mist. Any other place is free once nothing is left to do there.
+  const clear = o => o.z.id === 'hunters-dream' || whole(o.z.id);
   function drawFog() {
     const c = sheet(WW * Q, HH * Q), g = c.getContext('2d'), m = sheet(c.width / 4, c.height / 4), t = m.getContext('2d'); // the small one, enlarged, gives soft edges
     t.setTransform(Q / 4, 0, 0, Q / 4, -X0 * Q / 4, -Y0 * Q / 4); t.lineWidth = 26; t.lineJoin = 'round'; for (const o of own) if (!clear(o)) { const p = new Path2D(o.z.d); t.fill(p); t.stroke(p); }
