@@ -6,9 +6,9 @@ Use it as help when you want it, not as a path you have to follow. On your first
 
 **Spoilers:** the pictures below and the files in this repository show places, bosses and story from the whole game.
 
-![The flat map, with a character's details open in Cathedral Ward](docs/map-2d.png)
+![The flat map, with Father Gascoigne standing over his pin and his details open](docs/map-2d.png)
 
-![The same district in 3D, with the guided journey running](docs/map-3d.png)
+![Cathedral Ward in 3D, with the guided journey running](docs/map-3d.png)
 
 **On this page:** [First steps](#first-steps) · [What it can do](#what-it-can-do) · [Controls](#controls) · [Your progress](#your-progress) · [Run it yourself](#run-it-yourself) · [How it works](#how-it-works) · [Change the guide](#change-the-guide) · [Publish it](#publish-it) · [Accuracy](#accuracy) · [Credits and legal](#credits-and-legal)
 
