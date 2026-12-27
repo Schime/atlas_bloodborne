@@ -6,7 +6,7 @@ Use it as help when you want it, not as a path you have to follow. On your first
 
 **Spoilers:** the pictures below and the files in this repository show places, bosses and story from the whole game.
 
-![The flat map, with Father Gascoigne standing over his pin and his details open](docs/map-2d.png)
+![The flat map in Explorer, at a first meeting with Father Gascoigne. Unknown names show as question marks](docs/map-2d.png)
 
 ![Cathedral Ward in 3D, with the guided journey running](docs/map-3d.png)
 
