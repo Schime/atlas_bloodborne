@@ -143,6 +143,8 @@ let anim = 0;
 let V3 = null; const in3d = () => V3 && V3.on;
 // How much of the map the resting panel covers on a phone. Opening it further does not move the map.
 // Before anything new opens: forget a waiting tap, an open pin list and a panel that is still on its way out.
+// How much the map says by itself.
+const HELP = { explorer: 'You explore. The map shows where you have been and stays quiet until you ask.', guide: 'Shows the names of all places and bosses, and what to do next.', all: 'Everything, with the guided journey and the speedrun path.' }; let help = 'all';
 let running = false, runPath = []; const settled = auto => { running = false; hush(); taps.cancel(); unask(); quarry = null; planned = false; endPick(); if (!auto) showNightBox(false); tonight = null; badge([]); $('omen').hidden = true; if ($('trace').classList.contains('blood')) { $('trace').innerHTML = ''; $('trace').classList.remove('blood'); cancelAnimationFrame(walk); V3?.wipe(); } if (landing) plain(); };
 const PEEK = .46, sheetH = () => small() && !panel.classList.contains('home') ? Math.min(panel.offsetHeight, stage.clientHeight * PEEK) : 0;
 function fly(cx, cy, k, ms = 450, lift = 0) {
@@ -312,7 +314,7 @@ function nextBox(zid, p) {
 }
 function progressBox(zid, p) {
   const here = items.filter(e => e.zone === zid), pc = percent(p);
-  return `<div class="far"><b>${pc}%</b><span>${p.found.length} of ${p.all} done</span></div><div class="bar" role="progressbar" aria-label="Progress in this zone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><div class="counts">${Object.entries(TYPES).map(([t, n]) => { const a = here.filter(e => e.type === t); return a.length ? `<span>${n} <b>${a.filter(e => found.has(e.id)).length}/${a.length}</b></span>` : ''; }).join('')}</div>`;
+  return `<div class="far"><b>${pc}%</b><span>${p.found.length} of ${p.all} ticked</span></div><div class="bar" role="progressbar" aria-label="Progress in this zone" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${pc}%"></i></div><div class="counts">${Object.entries(TYPES).map(([t, n]) => { const a = here.filter(e => e.type === t); return a.length ? `<span>${n} <b>${a.filter(e => found.has(e.id)).length}/${a.length}</b></span>` : ''; }).join('')}</div>`;
 }
 const percent = p => p.found.length === p.all ? 100 : Math.min(99, Math.round(p.share * 100));
 let todoWait = 0;
@@ -321,11 +323,14 @@ function showTodo() {
   const mark = [...box.querySelectorAll('li')].filter(l => !l.classList.contains('done')).map(l => [l.dataset.id, l.getBoundingClientRect()]).find(([, r]) => r.height && r.top >= top0), focus = box.contains(document.activeElement) ? document.activeElement.dataset : null;
   const waits = new Map(); for (const e of p.later) { const w = track.of(e.id).why; waits.set(w, [...(waits.get(w) || []), e]); }
   const behind = track.behind(zid), urgent = p.now.filter(e => track.of(e.id).ends), calm = p.now.filter(e => !track.of(e.id).ends), until = e => { const b = byId[track.of(e.id).ends]; return `Before ${DOING[b.type]} ${esc(shield.name(b))}`; };
-  $('far').innerHTML = progressBox(zid, p);
-  box.innerHTML = (behind.length ? `<div class="behind"><p>You must already have done ${things(behind.length)} here that ${behind.length === 1 ? 'is' : 'are'} not ticked: ${esc(listed(behind))}.</p><button data-behind="${esc(zid)}">Tick ${behind.length === 1 ? 'it' : 'them'}</button></div>` : '') + `<div id="next">${behind.includes(advice(zid)?.e) ? '' : nextBox(zid, p)}</div>`
-    + (urgent.length ? sec('Before it is too late', rows(urgent, until)) : '') + (p.now.length > 1 ? `<button class="hunt" data-sweep="${esc(zid)}"><b>Sweep this zone</b><small>One way past all ${p.now.length} things you can do here now</small></button>` : '') + (calm.length ? sec('You can do now', rows(calm)) : '')
-    + (shield.on ? p.later.length ? sec('Come back later', `<p>${things(p.later.length)} here ${p.later.length === 1 ? 'opens' : 'open'} up as you go on. The spoiler shield hides ${p.later.length === 1 ? 'it' : 'them'} until then.</p>`) : '' : waits.size ? sec('Come back later', [...waits].map(([w, a], i) => fold(w, `After ${DOING[byId[w].type]} ${esc(byId[w].name)}`, a.length, (byId[w].zone !== zid ? `<div class="links"><button data-go="${esc(w)}">${esc(byId[w].name)}, ${esc(zone[byId[w].zone].name)}</button></div>` : '') + rows(a), was.get(w) ?? (!p.now.length && !i))).join('')) : '')
-    + (p.lost.length ? sec('Gone for this playthrough', fold('lost', 'Missed, unless you already have it', p.lost.length, rows(p.lost, e => { const b = byId[track.of(e.id).why]; return b ? `Lost with ${esc(b.name)}` : ''; }), was.get('lost'))) : '')
+  $('far').innerHTML = progressBox(zid, p); const quiet = help === 'explorer', all = p.now.length + p.lost.length;
+  const next = quiet ? p.complete ? nextBox(zid, p) : urgent.length ? '<p class="wait">Not everything here will wait forever.</p>' : '' : behind.includes(advice(zid)?.e) ? '' : nextBox(zid, p);
+  const lists = (urgent.length ? sec('Before it is too late', rows(urgent, until)) : '') + (p.now.length > 1 ? `<button class="hunt" data-sweep="${esc(zid)}"><b>Sweep this zone</b><small>One way past all ${p.now.length} things you can do here now</small></button>` : '') + (calm.length ? sec(quiet ? 'Here now' : 'You can do now', rows(calm)) : '');
+  const got = all && p.found.length ? `<div class="links" style="margin:14px 0"><button data-got="${esc(zid)}">I have everything here</button></div>` : '';
+  box.innerHTML = (behind.length ? `<div class="behind"><p>You must already have done ${things(behind.length)} here that ${behind.length === 1 ? 'is' : 'are'} not ticked: ${esc(listed(behind))}.</p><button data-behind="${esc(zid)}">Tick ${behind.length === 1 ? 'it' : 'them'}</button></div>` : '') + `<div id="next">${next}</div>`
+    + (quiet && p.now.length ? fold('left', 'What is left here', p.now.length, lists, was.get('left')) : lists) + got
+    + (shield.on ? p.later.length ? sec('Come back later', `<p>${things(p.later.length)} here ${p.later.length === 1 ? 'opens' : 'open'} up as you go on. ${p.later.length === 1 ? 'It stays' : 'They stay'} hidden until then.</p>`) : '' : waits.size ? sec('Come back later', [...waits].map(([w, a], i) => fold(w, `After ${DOING[byId[w].type]} ${esc(byId[w].name)}`, a.length, (byId[w].zone !== zid ? `<div class="links"><button data-go="${esc(w)}">${esc(byId[w].name)}, ${esc(zone[byId[w].zone].name)}</button></div>` : '') + rows(a), was.get(w) ?? (!p.now.length && !i))).join('')) : '')
+    + (p.lost.length ? sec('Not ticked, and no longer there', fold('lost', 'Tick what you already have', p.lost.length, rows(p.lost, e => { const b = byId[track.of(e.id).why]; return b ? `Could be had until ${esc(b.name)}` : ''; }), was.get('lost'))) : '')
     + (p.found.length ? sec('Done', fold('done', 'Ticked off', p.found.length, rows(p.found), was.get('done'))) : '');
   // The list stays where the eye was.
   const li = mark && box.querySelector(`li[data-id="${CSS.escape(mark[0])}"]`); if (li?.getBoundingClientRect().height) panel.scrollTop += li.getBoundingClientRect().top - mark[1].top;
@@ -341,7 +346,7 @@ function zoneBar() {
 // On a single entry: what it waits for, what ends its chance, and what it ends itself.
 function sayWhen(id) {
   const w = $('when'), s = track.of(id), e = byId[id]; w.dataset.id = id; const say = (t, i) => `<p class="warn">${t}</p>${i ? btns([byId[i]]) : ''}`, cost = track.loses(id), note = BB.when.ends[id];
-  w.innerHTML = s.is === 'found' ? '' : (s.is === 'later' ? `<p class="wait">Not yet. First ${DO[byId[s.why].type].toLowerCase()} this:</p>${btns([byId[s.why]])}` : s.is === 'lost' ? say('Gone for this playthrough, unless you already have it. It was lost with:', s.why) : s.ends ? say(`Do it before ${DOING[byId[s.ends].type]} this, or the chance is gone:`, s.ends) : '') + (note ? say(esc(note)) : '') + (cost.length ? `<p class="warn">Point of no return. After ${DOING[e.type]} ${esc(e.name)} you can no longer get:</p>${btns(cost)}` : '');
+  w.innerHTML = s.is === 'found' ? '' : (s.is === 'later' ? `<p class="wait">Not yet. First ${DO[byId[s.why].type].toLowerCase()} this:</p>${btns([byId[s.why]])}` : s.is === 'lost' ? say('Tick this if you have it. Otherwise its chance has passed with:', s.why) : s.ends ? say(`Do it before ${DOING[byId[s.ends].type]} this, or the chance is gone:`, s.ends) : '') + (note ? say(esc(note)) : '') + (!cost.length ? '' : help === 'explorer' ? `<details class="tale"><summary>Point of no return <small>something ends here</small></summary><p>After ${DOING[e.type]} ${esc(e.name)} you can no longer get:</p>${btns(cost)}</details>` : `<p class="warn">Point of no return. After ${DOING[e.type]} ${esc(e.name)} you can no longer get:</p>${btns(cost)}`);
 }
 // The way to anything, from the nearest lit lamp or else from a lamp in the same zone.
 function wayFor(id) {
@@ -357,7 +362,7 @@ function news(mine) {
   if (z) { const p = track.zone(z), o = $('omen'); clearTimeout(omenWait); omenWait = setTimeout(() => { o.innerHTML = `<span>${p.lost.length ? 'Nothing more to do in' : 'Zone complete'}</span><b>${esc(zone[z].name)}</b>`; o.hidden = true; void o.offsetWidth; o.hidden = false; }, ticked[0].type === 'boss' ? 1500 : 200); }
   if (!z && !opened.length && !lost.length) return; changedNow = { ticked, opened, lost };
   const n = new Set(opened.map(e => e.zone)).size, head = z ? `${zone[z].name} is complete` : ticked.length > 1 ? `${ticked.length} things ticked` : ticked[0].type === 'boss' ? `${ticked[0].name} ${DONE.boss}` : `${ticked[0].name}, ${DONE[ticked[0].type]}`;
-  const text = `<b>${esc(head)}</b><p>${[z ? night.fogged ? 'The mist lifts from it for good.' : '' : '', opened.length ? `${things(opened.length)} ${opened.length === 1 ? 'opens' : 'open'} up in ${places(n)}.` : '', lost.length ? `${things(lost.length)} can no longer be had.` : ''].filter(Boolean).join(' ')}</p><div class="links">${opened.length || lost.length ? '<button data-changed>See what changed</button>' : ''}<button data-hush>Close</button></div>`;
+  const text = `<b>${esc(head)}</b><p>${[z ? night.fogged ? 'The mist lifts from it for good.' : '' : '', opened.length ? `${things(opened.length)} ${opened.length === 1 ? 'opens' : 'open'} up in ${places(n)}.` : '', lost.length ? `${things(lost.length)} you have not ticked ${lost.length === 1 ? 'is' : 'are'} out of reach from here on.` : ''].filter(Boolean).join(' ')}</p><div class="links">${opened.length || lost.length ? '<button data-changed>See what changed</button>' : ''}<button data-hush>Close</button></div>`;
   // The banner speaks first.
   if (z && !matchMedia('(prefers-reduced-motion:reduce)').matches) wordWait = setTimeout(() => notice(text), (ticked[0].type === 'boss' ? 1500 : 200) + 2300); else notice(text);
 }
@@ -367,10 +372,10 @@ function notice(html, ms = 9000) {
   w.hidden = false; wordWait = setTimeout(hush, ms);
 }
 let omenWait = 0; function hush() { clearTimeout(wordWait); $('word').hidden = true; }
-$('word').onclick = e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.changed !== undefined) showChanged(); if (d.eyes === 'show') { showNightBox(false); go([...watched].find(z => !shield.hidesZone(z))); } if (d.eyes === 'hide') { setInsight(BB.night.EYES - 1); save('atlas-insight', night.level); eyesBox(); } hush(); if (d.ahead) { shield.peek(d.ahead); veil(); apply(); if (!$('guide').hidden) step(nextOf(ji, 1)); } if (d.undo !== undefined) bringBack(BB.store.copies()[0]); }; $('word').onpointerenter = $('word').onfocusin = () => clearTimeout(wordWait); $('word').onpointerleave = () => { clearTimeout(wordWait); wordWait = setTimeout(hush, 4000); };
+$('word').onclick = e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.changed !== undefined) showChanged(); if (d.eyes === 'show') { showNightBox(false); go([...watched].find(z => !shield.hidesZone(z))); } if (d.eyes === 'hide') { setInsight(BB.night.EYES - 1); save('atlas-insight', night.level); eyesBox(); } hush(); if (d.untick !== undefined) { BB.store.mark(lastTicked, false); route(); } if (d.undo !== undefined) bringBack(BB.store.copies()[0]); }; $('word').onpointerenter = $('word').onfocusin = () => clearTimeout(wordWait); $('word').onpointerleave = () => { clearTimeout(wordWait); wordWait = setTimeout(hush, 4000); };
 function showChanged() {
   const { ticked, opened, lost } = changedNow, group = a => BB.zones.filter(z => a.some(e => e.zone === z.id)).map(z => `<h3>${esc(z.name)}</h3><div class="links">${a.filter(e => e.zone === z.id).map(e => `<button data-go="${esc(e.id)}">${esc(e.name)}</button>`).join('')}</div>`).join('');
-  mode(''); callBoss(null); sel = null; apply(); panel.classList.remove('home'); panel.innerHTML = top('', 'What changed', `After ${ticked.length > 1 ? things(ticked.length) : esc(ticked[0].name)}`, '#5a1712') + (opened.length ? `<p class="wait" style="margin-top:14px">You can do now</p>${group(opened)}` : '') + (lost.length ? `<p class="warn" style="margin-top:18px">You can no longer get</p>${group(lost)}` : ''); panel.scrollTop = 0; keepIn();
+  mode(''); callBoss(null); sel = null; apply(); panel.classList.remove('home'); panel.innerHTML = top('', 'What changed', `After ${ticked.length > 1 ? things(ticked.length) : esc(ticked[0].name)}`, '#5a1712') + (opened.length ? `<p class="wait" style="margin-top:14px">You can do now</p>${group(opened)}` : '') + (lost.length ? `<p class="warn" style="margin-top:18px">Out of reach from here on, unless you already have it</p>${group(lost)}` : ''); panel.scrollTop = 0; keepIn();
 }
 panel.addEventListener('change', e => { const i = e.target.dataset.mark; if (i) BB.store.mark(i, e.target.checked); });
 const wayName = g => g.way ? BB.ways.NAME[g.way] : LABEL[g.kind];
@@ -391,7 +396,7 @@ function showNode(n) {
 function home() {
   dropSheet();
   panel.classList.add('home');
-  panel.innerHTML = `<div class="top"><h2>Choose a pin</h2><small>Lore, encounters and locations open here.</small></div><p style="margin-top:14px">Drag to move and scroll to zoom. Item pins appear as you get closer, and clicking open ground describes the zone. ${shield.on ? 'The spoiler shield is up, so places you have not reached stay hidden.' : 'This guide contains full story spoilers.'}</p>` + sec('Tonight', `<div class="links"><button data-tonight>${prey.some(i => !found.has(i)) ? "Go on with tonight's hunt" : "Plan tonight's hunt"}</button><button data-card>Hunter's card</button>${shield.on ? '' : '<button data-run="">Speedrun path</button>'}</div>`) + sec('Main road through the night', btns(['cleric-beast', 'father-gascoigne', 'vicar-amelia', 'shadow-of-yharnam', 'rom', 'one-reborn', 'micolash', 'mergos-wet-nurse', 'gehrman'].map(s => items.find(e => e.type === 'boss' && e.id.includes(s))).filter(Boolean))) + sec('Reading the paths', `<ul class="key">${Object.entries(ROAD).map(([k, [c, d]]) => `<li><svg viewBox="0 0 60 10"><path d="M3 5h54" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${d}"/></svg>${LABEL[k]}</li>`).join('')}</ul><p>Arrows mark one-way routes. Click any line or junction for details.</p>`) + sec('Ways between zones', `<p>Bridges, roads, stairs, caves, lifts and dream doors are drawn as what they are. Moving lights are teleports, and each kind has its own seal.</p><ul class="key">${Object.entries(BB.ways.PORTAL).map(([k, [c, d]]) => `<li><svg class="sealkey" viewBox="-16 -16 32 32"><circle r="14" fill="#120f16" stroke="${c}" stroke-width="2"/><path transform="scale(.8) translate(-12 -12)" d="${d}" fill="${c}" fill-rule="evenodd"/></svg>${BB.ways.NAME[k]}</li>`).join('')}</ul>`);
+  panel.innerHTML = `<div class="top"><h2>Choose a pin</h2><small>Lore, encounters and locations open here.</small></div><p style="margin-top:14px">Drag to move and scroll to zoom. Item pins appear as you get closer, and clicking open ground describes the zone. ${shield.on ? 'Places you have not reached stay in the mist. Stuck? One button gives hints, a little at a time.' : 'This guide contains full story spoilers.'}</p>` + sec('Tonight', `<div class="links"><button data-tonight>${prey.some(i => !found.has(i)) ? "Go on with tonight's hunt" : "Plan tonight's hunt"}</button><button data-card>Hunter's card</button>${help === 'all' ? '<button data-run="">Speedrun path</button>' : ''}</div>`) + (help === 'explorer' ? '' : sec('Main road through the night', btns(['cleric-beast', 'father-gascoigne', 'vicar-amelia', 'shadow-of-yharnam', 'rom', 'one-reborn', 'micolash', 'mergos-wet-nurse', 'gehrman'].map(s => items.find(e => e.type === 'boss' && e.id.includes(s))).filter(Boolean)))) + sec('Reading the paths', `<ul class="key">${Object.entries(ROAD).map(([k, [c, d]]) => `<li><svg viewBox="0 0 60 10"><path d="M3 5h54" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${d}"/></svg>${LABEL[k]}</li>`).join('')}</ul><p>Arrows mark one-way routes. Click any line or junction for details.</p>`) + sec('Ways between zones', `<p>Bridges, roads, stairs, caves, lifts and dream doors are drawn as what they are. Moving lights are teleports, and each kind has its own seal.</p><ul class="key">${Object.entries(BB.ways.PORTAL).map(([k, [c, d]]) => `<li><svg class="sealkey" viewBox="-16 -16 32 32"><circle r="14" fill="#120f16" stroke="${c}" stroke-width="2"/><path transform="scale(.8) translate(-12 -12)" d="${d}" fill="${c}" fill-rule="evenodd"/></svg>${BB.ways.NAME[k]}</li>`).join('')}</ul>`);
 }
 const go = id => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
 const bossZoom = () => Math.max(view.k, small() ? 1.6 : 2);
@@ -407,7 +412,7 @@ function route() {
   else if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z); else if (whole) pullBack();
   whole = false;
 }
-panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.hunt) hunt(byId[d.hunt]); else if (d.way) wayFor(d.way); else if (d.sweep) sweep(d.sweep); else if (d.run !== undefined) run(d.run); else if (d.peek) { shield.peek(d.peek); veil(); apply(); route(); } else if (d.where !== undefined) whereBox(); else if (d.insight !== undefined) { showNightBox(true); $('insight').focus(); } else if (d.behind) BB.store.mark(track.behind(d.behind).map(e => e.id), true); else if (d.stop) toStop(d.stop); else if (d.prey) choosePrey(d.prey); else if (d.tonight !== undefined) e.target.closest('.stopbar') ? showTonight() : nightHunt(); else if (d.card !== undefined) openCard(); else if (d.lamp) listLamp(d.lamp, e); else if (d.pick !== undefined) openRouter(); else if (d.step) step(+d.step); else if (e.target.closest('#close')) putAway(); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
+panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.hunt) hunt(byId[d.hunt]); else if (d.way) wayFor(d.way); else if (d.sweep) sweep(d.sweep); else if (d.run !== undefined) run(d.run); else if (d.peek) { shield.peek(d.peek); veil(); apply(); route(); } else if (d.where !== undefined) whereBox(); else if (d.been) beenTo(d.been); else if (d.got) gotAll(d.got); else if (d.stuck !== undefined) stuck(+d.stuck); else if (d.close !== undefined) go(''); else if (d.insight !== undefined) { showNightBox(true); $('insight').focus(); } else if (d.behind) BB.store.mark(track.behind(d.behind).map(e => e.id), true); else if (d.stop) toStop(d.stop); else if (d.prey) choosePrey(d.prey); else if (d.tonight !== undefined) e.target.closest('.stopbar') ? showTonight() : nightHunt(); else if (d.card !== undefined) openCard(); else if (d.lamp) listLamp(d.lamp, e); else if (d.pick !== undefined) openRouter(); else if (d.step) step(+d.step); else if (e.target.closest('#close')) putAway(); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
 
 // ---------- the panel on phones ----------
 // It rests low, and its header can be dragged: up for the full text, down to put it away. A tap on the bar does the same.
@@ -467,7 +472,8 @@ let hi = 0;
 function search() {
   const q = $('q').value.trim().toLowerCase(), box = $('hits'); hi = 0; box.hidden = !q; if (!q) return;
   const res = pool.filter(p => !shield.hides(p.id) && !(zone[p.id] && shield.hidesZone(p.id))).map(p => { const n = p.name.toLowerCase(), i = n.indexOf(q); return [i === 0 ? 0 : i > 0 ? 1 : p.text.includes(q) ? 2 : 9, p]; }).filter(r => r[0] < 9).sort((a, b) => a[0] - b[0]).slice(0, 24);
-  box.innerHTML = res.length ? res.map(([, p], i) => `<button role="option" class="${i ? '' : 'on'}" data-id="${esc(p.id)}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : `<p>Nothing matches. ${shield.on ? 'It may still be hidden by the spoiler shield.' : 'Try a shorter word.'}</p>`;
+  const known = q.length > 2 ? shield.known(q) : [];
+  box.innerHTML = known.map(e => `<button role="option" data-id="${esc(e.id)}">You typed a hidden name<small>Open it, and say if you have been there</small></button>`).join('') + (res.length ? res.map(([, p], i) => `<button role="option" class="${i ? '' : 'on'}" data-id="${esc(p.id)}">${esc(p.name)}<small>${esc(p.sub)}</small></button>`).join('') : known.length ? '' : `<p>Nothing matches. ${shield.on ? 'It may still be hidden. If you know it, type the whole name.' : 'Try a shorter word.'}</p>`);
 }
 $('q').oninput = search; $('q').onfocus = search;
 $('q').onkeydown = e => {
@@ -496,18 +502,15 @@ function travel(legs, end, k, done, blood) {
   const tick = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)); place(p < .5 ? 2 * p * p : 1 - (2 - 2 * p) ** 2 / 2); if (p < 1) walk = requestAnimationFrame(tick); else done?.(); }; walk = requestAnimationFrame(tick);
 }
 const stop = () => { clearTimeout(playing); playing = 0; $('gplay').textContent = 'Play'; };
-// With the shield up the journey stops at the first main step in a place that is still hidden.
-const brink = () => { const i = J.findIndex(s => !s.optional && shield.hidesZone(s.zone)); return i < 0 ? J.length : i; }, unseen = i => shield.on && (i >= brink() || shield.hidesZone(J[i].zone));
-const nextOf = (i, d) => { do i += d; while (J[i] && J[i].optional && ($('gopt').checked || i < brink() && unseen(i))); return J[i] ? i : -1; };
+const nextOf = (i, d) => { do i += d; while (J[i] && J[i].optional && $('gopt').checked); return J[i] ? i : -1; };
 function step(i, auto) {
   if (!J[i]) return;
-  if (unseen(i)) { stop(); const z = J[brink()]?.zone; notice(`<b>The journey goes on in a hidden place</b><p>Tick what you have done and it opens by itself.</p><div class="links"><button data-ahead="${esc(z || '')}">Show it anyway</button><button data-hush>Close</button></div>`, 15000); if (!unseen(ji) && ji !== i) return; while (i > 0 && unseen(i)) i--; }
   settled(auto); if (!auto) stop(); callBoss(null);
   const s = J[i], n = G.nodes[G.key(s.zone, s.landmark)], was = J[ji], legs = i === ji || !was ? [] : G.find(G.key(was.zone, was.landmark), n.key);
   ji = i; BB.store.setPlace(s.id); panel.classList.remove('home');
   $('gtitle').textContent = `${s.phase}, step ${i + 1} of ${J.length}: ${s.title}`; $('gbar').firstChild.style.width = (i + 1) / J.length * 100 + '%';
   $('gprev').disabled = nextOf(i, -1) < 0; $('gnext').disabled = nextOf(i, 1) < 0;
-  const up = J.map((q, m) => [q, m]).filter(([, m]) => m > i && !unseen(m)).slice(0, 6);
+  const up = J.map((q, m) => [q, m]).filter(([, m]) => m > i).slice(0, 6);
   panel.innerHTML = top('', s.title, `${esc(s.phase)}, ${esc(n.name)}, ${esc(n.zone.name)}${s.optional ? ' (optional)' : ''}`, n.zone.pal[1]) + `<div style="margin-top:14px">${para(s.text)}</div>` + (s.missable ? `<p class="warn"><b>Before you go on:</b> ${esc(s.missable)}</p>` : '') + sec('How you get here', legs ? legs.map(l => wayBtn(l.e)).join('') : `<p>Return to the Hunter's Dream from any lamp, then warp to the lamp nearest ${esc(n.name)}.</p>`) + sec('At this step', btns((s.entries || []).map(x => byId[x]).filter(Boolean))) + sec('Coming up', up.length && `<div class="links">${up.map(([q, m]) => `<button data-step="${m}">${esc(q.title)}</button>`).join('')}</div>`);
   panel.scrollTop = 0;
   travel(legs || [hop(G.nodes[G.key(was.zone, was.landmark)], n)], n, 1.25, () => { if (auto && playing) { const m = nextOf(i, 1); if (m < 0) stop(); else playing = setTimeout(() => step(m, true), 6500); } });
@@ -747,45 +750,70 @@ $('savefile').onchange = e => { const f = e.target.files[0]; e.target.value = ''
 function veil() {
   shield.refresh(); for (const p of pins) p.classList.toggle('veiled', shield.hides(p.dataset.id)); for (const t of texts) if (t.kind === 'mark') t.el.classList.toggle('veiled', shield.hidesZone(t.el.dataset.in)); for (const w of document.querySelectorAll('.watcher')) w.classList.toggle('veiled', shield.hidesZone(w.dataset.in));
   const key = BB.zones.map(z => +shield.hidesZone(z.id)).join(''); if (key !== veil.key) { veil.key = key; for (const s of [$('rfrom'), $('rto')]) { const v = s.value; s.innerHTML = opts(); s.value = v; } }
-  $('brun').hidden = shield.on; $('shield').checked = shield.on; night.sync(); namesSoon(); V3?.sync();
+  $('brun').hidden = $('bjourney').hidden = help !== 'all'; $('bstuck').hidden = help === 'all'; $('help-' + help).checked = true; $('helpsay').textContent = HELP[help]; night.sync(); namesSoon(); V3?.sync();
 }
 shield.watch(panel, $('side'), $('hits'), $('word'), $('tip'), $('which'), $('guide'), $('router'), $('omen'), $('nightbox'), ...texts.map(t => t.el)); // Until the first question is answered nothing is given away, not even behind it.
-const fresh = !load('atlas-met', false) && !found.size && !BB.store.place; shield.set(fresh || load('atlas-shield', false) === true);
-function setShield(on) { save('atlas-shield', on); if (shield.on !== on && running) mode(''); shield.set(on); veil(); apply(); fogSay(); }
+const fresh = !load('atlas-met', false) && !found.size && !BB.store.place; help = fresh ? 'explorer' : HELP[load('atlas-help', '')] ? load('atlas-help', '') : load('atlas-shield', false) === true ? 'explorer' : 'all'; // atlas-shield: the switch before this one
+ shield.set(help === 'explorer');
+function setHelp(h) { save('atlas-help', h); if (h !== 'all' && (running || !$('guide').hidden)) mode(''); help = h; shield.set(h === 'explorer'); veil(); apply(); fogSay(); }
 const pose = (title, body) => { const h = $('hello'); h.innerHTML = `<h2 id="hellotitle" tabindex="-1">${title}</h2>${body}`; if (!h.open) h.showModal(); return h; };
-// Putting it up is harmless. Taking it down cannot be unseen, so that is asked first.
-$('shield').onchange = e => {
-  if (e.target.checked) { setShield(true); route(); return; } e.target.checked = true;
-  pose('Show everything?', '<p>You will see every place, boss and ending, also those you have not reached. The speedrun path appears too.</p><div class="links"><button id="hkeep">Keep it hidden</button><button id="hall">Show everything</button></div>'); $('hkeep').focus();
+// Going back to Explorer is harmless. Leaving it cannot be unseen, so that is asked first.
+let wish = 'all';
+$('help').onchange = e => {
+  const h = e.target.value; if (!shield.on || h === 'explorer') { setHelp(h); return route(); } wish = h; $('help-explorer').checked = true;
+  pose('Show what lies ahead?', `<p>You will see the names of every place and boss, also those you have not reached.${h === 'all' ? ' The journey and the speedrun path appear too.' : ''}</p><div class="links"><button id="hkeep">Keep exploring</button><button id="hall">Show it</button></div>`); $('hkeep').focus();
 };
+// One tap to catch up. Only what cannot have been skipped is ticked. Everything else stays bright, open and not ticked.
+let lastTicked = [];
+const only = a => [...new Set(a)].filter(i => byId[i] && !found.has(i));
+function caught(ids, title) {
+  lastTicked = ids; if (ids.length) BB.store.mark(ids, true); calmly(); route();
+  notice(`<b>${esc(title)}</b><p>${ids.length ? `${things(ids.length)} ticked, because there is no way around ${ids.length === 1 ? 'it' : 'them'}. Whatever you may have skipped stays open.` : 'Nothing had to be ticked.'}</p><div class="links">${ids.length ? '<button data-untick>Undo</button>' : ''}<button data-hush>Close</button></div>`, 12000);
+}
+function beenTo(id) {
+  const e = byId[id], need = e ? [id] : (BB.when.zones[id] || '').split(' ').filter(Boolean).map(s => s.split('|')[0]); caught(only(BB.tracker(new Set(need)).must()), e ? e.name : `${zone[id].name} is open`);
+}
+function gotAll(zid) { const p = track.zone(zid), ids = [...p.now, ...p.lost].filter(e => e.type !== 'boss').map(e => e.id); lastTicked = ids; BB.store.mark(ids, true); calmly(); showTodo(); notice(`<b>${things(ids.length)} ticked</b><p>Everything you can find in ${esc(zone[zid].name)} for now. Bosses are left for you to tick.</p><div class="links"><button data-untick>Undo</button><button data-hush>Close</button></div>`, 12000); }
+// ---------- "I'm stuck" ----------
+// One hint at a time: a nudge, a direction, and only then the place itself.
+function stuck(n = 0) {
+  const done = new Set(track.must()), id = Object.keys(BB.hints).find(i => !done.has(i)), e = byId[id], last = [...Object.keys(BB.hints)].filter(i => done.has(i)).at(-1); mode(''); callBoss(null); sel = null; apply(); dropSheet(); panel.classList.remove('home');
+  const h = BB.hints[id], names = ['A nudge', 'A direction'], more = ['Show a clearer hint', 'Tell me exactly'];
+  panel.innerHTML = top('', "I'm stuck", 'The main story, one hint at a time', '#3a2f1c') + (!e ? '<p style="margin-top:14px">You have finished the main story. Whatever is left is yours to find.</p>' : `<p class="wait" style="margin-top:14px">${last ? `The last main boss you ticked is ${esc(byId[last].name)}.` : 'No main boss is ticked yet.'}</p><div class="links"><button data-where>I am further than that</button></div>`
+    + h.slice(0, n + 1).map((t, i) => `<h3>${names[i]}</h3><p class="hintline">${esc(t)}</p>`).join('') + (n < 2 ? `<button class="hunt" data-stuck="${n + 1}"><b>${more[n]}</b><small>Or close this and try again first</small></button>` : `<h3>The place</h3><p>${esc(e.name)}, in ${esc(zone[e.zone].name)}.</p><button class="hunt" data-hunt="${esc(id)}"><b>Show the way</b><small>Draws it on the map</small></button>`));
+  panel.scrollTop = 0; keepIn(); $('side').classList.remove('open'); $('menu').setAttribute('aria-expanded', false); if (e && n > 1) flyZone(zone[e.zone]);
+  if (n) { const h = [...panel.querySelectorAll('h3')].at(-1); if (h) panel.scrollTop += h.getBoundingClientRect().top - panel.getBoundingClientRect().top - 12; }
+}
+$('bstuck').onclick = () => stuck(0);
 function showHidden(o) {
-  const z = o.type ? zone[o.zone] : o, p = track.zone(z.id), first = advice(z.id), place = !o.type || shield.hidesZone(z.id);
-  panel.innerHTML = top('', place ? 'A place still hidden' : 'Still hidden', 'Spoiler shield', '#2c2a33') + `<p style="margin-top:14px">You have not reached this yet. It shows itself once you have ticked what comes before it.</p>` + (first && !shield.hides(first.e.id) ? `<div class="next"><small>What you can do now</small><b>${DO[first.e.type]} ${esc(first.e.name)}</b><p>In ${esc(zone[first.e.zone].name)}.</p><div class="links"><button data-go="${esc(first.e.id)}">Details</button></div></div>` : '') + `<div class="links"><button data-where>I am further than this</button><button data-peek="${esc(place ? z.id : o.id)}">Show it anyway</button></div>`;
+  const z = o.type ? zone[o.zone] : o, place = !o.type || shield.hidesZone(z.id), typed = o.type && $('q').value.trim().length > 2 && shield.known($('q').value.trim().toLowerCase()).includes(o);
+  const say = !o.type || !typed && place ? ['been', z.id, 'I have been here'] : ['been', o.id, { boss: 'I have beaten this', npc: 'I have met them', lamp: 'I have lit this', item: 'I have this' }[o.type]];
+  panel.innerHTML = top('', place ? 'A place in the mist' : 'Still hidden', 'Not reached yet', '#2c2a33') + `<p style="margin-top:14px">Its name and what waits there stay hidden, so you can find it yourself.</p><button class="hunt" data-been="${esc(say[1])}"><b>${say[2]}</b><small>Opens it, and ticks only what must have come before. Nothing else is assumed.</small></button><div class="links"><button data-where>Choose the bosses I have beaten</button><button data-stuck="0">I'm stuck</button><button data-peek="${esc(place ? z.id : o.id)}">Just show it</button></div>`;
 }
 // ---------- the first visit ----------
 function welcome() {
-  pose('Welcome, hunter', `<p>This map shows where everything in Bloodborne is, and what to do next. How well do you know the game?</p><button class="pick" id="hnew"><b>It is my first time</b><small>Starts at the beginning. Places you have not reached stay hidden.</small></button><button class="pick" id="hmid"><b>I am in the middle of it</b><small>Say which bosses you have beaten, and the map catches up.</small></button><button class="pick" id="hold"><b>I know the game</b><small>Shows everything, spoilers included.</small></button><p class="fine">You can change this in the menu at any time.</p>`); $('hellotitle').focus();
+  pose('Welcome, hunter', `<p>This map shows where everything in Bloodborne is, and what to do next. How well do you know the game?</p><button class="pick" id="hnew"><b>It is my first time</b><small>Explore on your own. Places you have not reached stay in the mist.</small></button><button class="pick" id="hmid"><b>I am in the middle of it</b><small>Tick the bosses you have beaten. The rest ahead stays in the mist.</small></button><button class="pick" id="hold"><b>I know the game</b><small>Shows everything, spoilers included.</small></button><p class="fine">You can change this at the top of the menu at any time.</p>`); $('hellotitle').focus();
 }
 const met = () => { save('atlas-met', true); $('hello').close(); };
-function firstTime() { met(); setShield(true); if (location.hash.length > 1) route(); else go('central-yharnam'); }
+function firstTime() { met(); setHelp('explorer'); if (location.hash.length > 1) route(); else go('central-yharnam'); }
 // The list grows as bosses are ticked, so it never names one that is still ahead.
 const bossesBefore = id => BB.tracker(new Set([id])).must().filter(i => i !== id && byId[i]?.type === 'boss'), ahead = new Map(); let beaten = new Set();
 function whereBox(first) {
   beaten = new Set([...found].filter(i => byId[i]?.type === 'boss'));
-  const h = pose('Which bosses have you beaten?', `<p>New ones appear as you tick. Everything you must have done to get that far is ticked for you.</p><ul class="todo" id="hlist"></ul><label class="check"><input type="checkbox" id="hshield"${shield.on || first === true ? ' checked' : ''}> Hide what I have not reached</label><div class="links"><button id="hback">${first === true ? 'Back' : 'Cancel'}</button><button id="hdone">Show my map</button></div>`); $('hback').dataset.first = first === true ? 1 : ''; whereList(); $('hellotitle').focus(); h.scrollTop = 0;
+  const h = pose('Which bosses have you beaten?', `<p>New ones appear as you tick. Only what cannot be skipped on the way is ticked for you. Items and characters you may have missed stay open.</p><ul class="todo" id="hlist"></ul><div class="links"><button id="hback">${first === true ? 'Back' : 'Cancel'}</button><button id="hdone">Show my map</button></div>`); $('hback').dataset.first = first === true ? 1 : ''; whereList(); $('hellotitle').focus(); h.scrollTop = 0;
 }
 function whereList() {
   const all = BB.hunts.PARTS.flatMap(p => p.ids).filter(i => byId[i] && byId[i].zone !== 'chalice-dungeons'), was = document.activeElement?.dataset?.beat; for (const i of all) if (!ahead.has(i)) ahead.set(i, bossesBefore(i));
   $('hlist').innerHTML = all.filter(i => beaten.has(i) || ahead.get(i).every(b => beaten.has(b))).map(i => `<li><label class="check"><input type="checkbox" data-beat="${i}"${beaten.has(i) ? ' checked' : ''}${found.has(i) ? ' disabled' : ''}><span>${esc(byId[i].name)}</span></label></li>`).join(''); if (was) $('hlist').querySelector(`[data-beat="${was}"]`)?.focus();
 }
 function caughtUp() {
-  const on = $('hshield').checked, ids = BB.tracker(new Set(beaten)).must().filter(i => byId[i] && !found.has(i)); met(); if (ids.length) BB.store.mark(ids, true); calmly(); setShield(on);
+  const first = $('hback').dataset.first, ids = BB.tracker(new Set(beaten)).must().filter(i => byId[i] && !found.has(i)); met(); if (ids.length) BB.store.mark(ids, true); calmly(); if (first) setHelp('explorer'); lastTicked = ids;
   const main = BB.hunts.PARTS.flatMap(p => p.ids).find(i => byId[i] && !byId[i].optional && !found.has(i)), next = main && track.of(main).is === 'later' ? track.towards(main).id : main, z = byId[next]?.zone || 'hunters-dream'; if (location.hash.slice(1) === z) route(); else go(z);
-  notice(`<b>${ids.length ? `${things(ids.length)} ticked` : 'Your map is ready'}</b><p>${next ? `You go on in ${esc(zone[z].name)}.` : 'You have finished the main story.'} Tick items and characters as you like.</p><div class="links"><button data-hush>Close</button></div>`, 12000);
+  notice(`<b>${ids.length ? `${things(ids.length)} ticked` : 'Your map is ready'}</b><p>${next ? `You go on in ${esc(zone[z].name)}.` : 'You have finished the main story.'} Items and characters you may have skipped stay open.</p><div class="links">${ids.length ? '<button data-untick>Undo</button>' : ''}<button data-hush>Close</button></div>`, 12000);
 }
 $('hello').onchange = e => { const i = e.target.dataset.beat; if (!i) return; if (e.target.checked) beaten.add(i); else { beaten.delete(i); for (const b of [...beaten]) if (ahead.get(b)?.includes(i) && !found.has(b)) beaten.delete(b); } whereList(); };
 $('hello').oncancel = e => { if ($('hnew')) { e.preventDefault(); firstTime(); } else if ($('hback')?.dataset.first) { e.preventDefault(); welcome(); } };
-$('hello').onclick = e => { const id = e.target.closest('button')?.id; if (id === 'hnew') firstTime(); else if (id === 'hmid') whereBox(true); else if (id === 'hold') { met(); setShield(false); route(); } else if (id === 'hback') { if ($('hback').dataset.first) welcome(); else $('hello').close(); } else if (id === 'hdone') caughtUp(); else if (id === 'hkeep') $('hello').close(); else if (id === 'hall') { $('hello').close(); setShield(false); route(); } };
+$('hello').onclick = e => { const id = e.target.closest('button')?.id; if (id === 'hnew') firstTime(); else if (id === 'hmid') whereBox(true); else if (id === 'hold') { met(); setHelp('all'); route(); } else if (id === 'hback') { if ($('hback').dataset.first) welcome(); else $('hello').close(); } else if (id === 'hdone') caughtUp(); else if (id === 'hkeep') $('hello').close(); else if (id === 'hall') { $('hello').close(); setHelp(wish); route(); } };
 // ---------- sweeping a zone ----------
 // One walk past everything that can be done in a zone now, from the nearest lit lamp there. Whatever ends another thing's chance comes last.
 function sweep(zid) {
@@ -809,7 +837,7 @@ function swept() {
 const dreamward = (a, b) => { const l = hop(a, b); return { ...l, to: b.key, e: { ...l.e, kind: 'warp', note: 'Light the lamp and return to the Dream.' } }; };
 const runLegs = s => s.way.slice(1).flatMap((k, i) => G.find(s.way[i], k) || [dreamward(G.nodes[s.way[i]], G.nodes[k])]);
 function run(i) {
-  if (shield.on) return; const R = BB.run, s = R[i]; mode(''); callBoss(null); sel = s?.boss || null; running = true; const fights = R.filter(s => s.boss), pays = n => n.toLocaleString('en') + ' Blood Echoes'; badge(s ? [] : fights.map(s => s.boss), fights.map(s => R.indexOf(s) + 1)); apply(); panel.classList.remove('home');
+  if (help !== 'all') return; const R = BB.run, s = R[i]; mode(''); callBoss(null); sel = s?.boss || null; running = true; const fights = R.filter(s => s.boss), pays = n => n.toLocaleString('en') + ' Blood Echoes'; badge(s ? [] : fights.map(s => s.boss), fights.map(s => R.indexOf(s) + 1)); apply(); panel.classList.remove('home');
   if (!s) {
     const all = R.flatMap(runLegs); runPath = R.map(runLegs); panel.innerHTML = top('', 'Speedrun path', 'The shortest way to an ending', '#5a1712') + `<p style="margin-top:14px">${R.filter(s => s.boss).length} bosses, without glitches or skips. Practised runners need little more than half an hour.</p><button class="hunt" data-run="0"><b>Walk the path</b><small>Step by step, from the clinic</small></button><ol class="stops">${R.map((s, i) => `<li><button data-run="${i}"><i>${i + 1}</i>${s.boss ? preyPic(s.boss) : ''}<span>${esc(s.title)}<small>${esc(G.nodes[s.way.at(-1)].zone.name)}${s.boss ? `<br>Drops ${pays(byId[s.boss].echoes)}` : ''}</small></span></button></li>`).join('')}</ol>` + sec('What makes it fast', list(['Run past ordinary enemies. Only the bosses open the way.', 'Upgrade one weapon and leave the others alone.', 'Skip Old Yharnam, Hemwick, Cainhurst, the chalices and The Old Hunters.', "Finish by accepting Gehrman's offer. There is no last fight."]));
     drawTrace(all, true, false); panel.scrollTop = 0; keepIn(); overview(); if (in3d()) trace3d(); return;

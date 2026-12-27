@@ -28,6 +28,8 @@ BB.shield = (items, track) => {
     get on() { return on; }, set(v) { on = !!v; peeked.clear(); read(); }, hides, hidesZone,
     peek(id) { peeked.add(id); read(); },
     name: e => hides(e.id) ? KIND[e.type] : e.name,
+    // Hidden things whose name, or a full word of it, was typed: whoever types that knows it already.
+    known: q => !on ? [] : items.filter(e => hides(e.id) && [e.name, e.name.split(',')[0], ...(SHORT[e.id] || [])].some(n => n.toLowerCase().replace(/^the /, '') === q.replace(/^the /, ''))),
     // Panels to look through, now and whenever they change.
     watch(...a) { for (const r of a) { seen.push(r); eye.observe(r, { childList: true, characterData: true, subtree: true }); } },
     refresh() { read(); seen.forEach(look); }

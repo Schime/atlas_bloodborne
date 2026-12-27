@@ -24,10 +24,12 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Hunter's card:** a picture of your progress to save or share. It is drawn on your device.
 - **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
 - **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
-- **Spoiler shield:** hides places, bosses and names you have not reached. A question on the first visit sets it, and the menu changes it.
+- **How much help?** Explorer keeps places you have not reached in the mist and stays quiet until you ask. Guide names everything and says what to do next. Everything adds the journey and the speedrun path. A question on the first visit sets it, and the top of the menu changes it.
+- **I'm stuck:** a nudge, then a direction, and the exact place only if you still want it.
+- **Catch up in one tap:** say you have been somewhere, and only what cannot be skipped on the way is ticked. Everything else stays open.
 - **Where am I?** Tick the bosses you have beaten and the map fills in everything that must have come before.
 - **Sweep this zone:** one walk past everything you can do in a zone right now.
-- **Speedrun path:** the shortest way to an ending without glitches, step by step. It only shows while the spoiler shield is off.
+- **Speedrun path:** the shortest way to an ending without glitches, step by step. It only shows with the help set to Everything.
 - **Save, load and reset:** keep your progress in a file or move it to another device. A reset keeps a copy, so you can bring it back.
 
 ## Run it
@@ -90,6 +92,7 @@ data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
 data/watcher.js     The small Amygdala picture
+data/hints.js       The hints behind "I'm stuck"
 data/run.js         The speedrun path
 data/when.js        What each entry needs first, and what ends its chance
 js/store.js         Saves progress in the browser, and the one place to connect a database
