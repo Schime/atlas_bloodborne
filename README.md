@@ -1,50 +1,60 @@
 # Yharnam night atlas
 
-An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Explore an original bird's-eye map, follow the whole journey step by step, or raise the map into a layered 3D city to see how the zones connect.
+An unofficial, interactive map and guide for *Bloodborne* and *The Old Hunters*. It runs in the browser, on a computer or a phone, with nothing to install and no account.
 
-**Contains full story spoilers.**
+Use it as help when you want it, not as a path you have to follow. On your first visit it asks how well you know the game, and it can hide everything you have not reached yet.
 
-![The flat map, zoomed in on Cathedral Ward](docs/map-2d.png)
+**Spoilers:** the pictures below and the files in this repository show places, bosses and story from the whole game.
 
-![The layered 3D view, following the journey to Oedon Chapel](docs/map-3d.png)
+![The flat map, with a character's details open in Cathedral Ward](docs/map-2d.png)
 
-## Features
+![The same district in 3D, with the guided journey running](docs/map-3d.png)
 
-- **18 zones and 315 pins:** 37 bosses, 32 characters, 44 lamps and 202 items, each with a detail panel.
-- **Boss panels:** lore, how to reach the fight, phases, tips, health, weaknesses and drops.
-- **174 routes:** paths, shortcuts, lifts, drops, hidden ways, locked ways and warps. Click a line for details.
-- **Follow the journey:** 59 steps from the clinic to all three endings, with autoplay and warnings before you miss something.
-- **Find a route:** point at a lamp to see its photo and the way to it, then click two lamps for directions and the keys you need.
-- **Hunt this boss:** walks the way to a boss from your nearest lit lamp, then the boss rises.
-- **The night:** an Insight slider. The moon reddens as it rises, and from 40 the lesser Amygdalas show themselves on the buildings. The map says why when they appear, and when you click one.
-- **Fog of the hunt:** mist covers the places, parts around whatever you find and leaves a place for good once it is complete. It is off until you switch it on.
-- **Progress in each zone:** click a zone for its percentage, a checklist you can tick, and what to do next. It tells you what to do before the chance is gone, what has to wait and for what, and where to go first when a zone is still closed.
-- **Points of no return:** bosses and items warn you about everything they end. After a tick, a notice says what has opened up and what is lost.
-- **Tonight's hunt:** choose several bosses in a list or on the map and get the best order, the ways between them and what you need.
-- **Hunter's card:** a picture of your progress to save or share. It is drawn on your device.
-- **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
-- **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
-- **How much help?** Explorer keeps places you have not reached in the mist and stays quiet until you ask. Guide names everything and says what to do next. Everything adds the journey and the speedrun path. A question on the first visit sets it, and the top of the menu changes it.
-- **I'm stuck:** a nudge, then a direction, and the exact place only if you still want it.
-- **Catch up in one tap:** say you have been somewhere, and only what cannot be skipped on the way is ticked. Everything else stays open.
-- **Where am I?** Tick the bosses you have beaten and the map fills in everything that must have come before.
-- **Sweep this zone:** one walk past everything you can do in a zone right now.
-- **Speedrun path:** the fastest way to an ending without glitches, as the best speedrunners take it, step by step. It only shows with the help set to Everything.
-- **Save, load and reset:** keep your progress in a file or move it to another device. A reset keeps a copy, so you can bring it back.
+**On this page:** [First steps](#first-steps) · [What it can do](#what-it-can-do) · [Controls](#controls) · [Your progress](#your-progress) · [Run it yourself](#run-it-yourself) · [How it works](#how-it-works) · [Change the guide](#change-the-guide) · [Publish it](#publish-it) · [Accuracy](#accuracy) · [Credits and legal](#credits-and-legal)
 
-## Run it
+## First steps
 
-Open `index.html` in a browser. There is nothing to install or build.
+1. **Answer the question on your first visit.** New players and players in the middle of a game start in Explorer. Players who know the game start with Everything. You can change this at any time under **How much help?** at the top of the menu.
 
-To use a local server instead:
+   | Setting | What you see | Good for |
+   |---|---|---|
+   | **Explorer** | Only what you can have reached. The rest stays in the mist, without names. | A first playthrough |
+   | **Guide** | The names of all places and bosses, and what to do next. | Finding your way without a fixed plan |
+   | **Everything** | All of that, with the guided journey and the speedrun path. | Players who know the game |
 
-```sh
-python3 -m http.server 8000
-```
+2. **Already playing? Catch up quickly.** Choose "I am in the middle of it" and tick the bosses you have beaten. Later, open a hidden place in Explorer and press **I have been here**. The map ticks only what nobody can skip on the way. Items you may have walked past stay open.
+3. **Tick things off as you play.** Click a pin to read about it and tick it. The map then works out what has opened up, what has to wait and what you could soon lose.
+4. **Lost?** In Explorer and Guide, press **I'm stuck**. You get a nudge first, then a direction, and the exact place only if you ask again.
 
-Then open <http://localhost:8000>.
+## What it can do
 
-An internet connection is only needed for the web fonts and the links to other sites. The 3D view needs WebGL.
+The map has 18 zones and 315 pins: 37 bosses, 32 characters, 44 lamps and 202 items. 174 paths, shortcuts, lifts, locked ways and warps join them.
+
+### Find your way
+
+- **Find a route:** choose two lamps and get directions, with the keys you need on the way.
+- **Hunt this boss:** shows the way to a boss from the nearest lamp you have lit.
+- **Tonight's hunt:** choose several bosses and get the best order to fight them in.
+- **3D layers:** raises the flat map into a city, so you can see how the districts lie above each other.
+
+### Know what matters now
+
+- **Zone progress:** click a zone for its percentage, what is left and what has to wait.
+- **Sweep this zone:** one walk past everything you can do there right now.
+- **Points of no return:** a warning before you do something that ends a quest or closes off an item.
+
+### Follow a path
+
+- **The journey:** 59 steps from the clinic to all three endings. Only shown with the help set to Everything.
+- **Speedrun path:** eight bosses in 14 steps, based on the fastest runs without glitches. Open it from **The night**, with the help set to Everything.
+
+### Set the mood
+
+- **Insight:** set it to the Insight you have in the game. The moon reddens, and from 40 you see what was always clinging to the buildings.
+- **Fog of the hunt:** mist covers the map and clears as you make progress.
+- **Hunter's card:** a picture of your progress to save or share.
+
+All three are under **The night**, at the bottom of the map.
 
 ## Controls
 
@@ -53,68 +63,91 @@ An internet connection is only needed for the web fonts and the links to other s
 | Move | Drag | Right-drag, or Shift and drag | Drag with one finger |
 | Turn and tilt | | Drag | Drag or twist with two fingers |
 | Zoom | Scroll or pinch | Scroll | Pinch |
-| Open details | Click a pin, path, junction or zone | Click a pin or name | Tap a pin or name |
+| Open details | Click a pin, path or zone | Click a pin or name | Tap a pin or name |
 
-## Publish it
+More pins appear as you zoom in. On a phone held upright, details open in a panel that you can pull up from the bottom.
 
-### Cloudflare Workers, connected to GitHub
+## Your progress
 
-`wrangler.jsonc` describes the site, and `.assetsignore` lists files that stay off it. In the Cloudflare dashboard, open **Workers & Pages**, import this repository, leave the build command empty and keep `npx wrangler deploy` as the deploy command. The Worker's name must match `name` in `wrangler.jsonc`.
+Your progress is saved in your own browser. There is no account, and the map does not send your progress anywhere. This also means that:
 
-Every push to the production branch set in Cloudflare then updates the site.
+- another browser or device starts empty
+- clearing the browser's site data removes your progress
+- a private window forgets it when you close it
 
-### Cloudflare Pages, connected to GitHub
+To keep it safe or move it, open **Save or reset progress** in the menu and save it to a file. You can load that file on any device. A reset keeps a copy, so you can undo it.
 
-1. In the Cloudflare dashboard, open **Workers & Pages** and create a **Pages** project.
-2. Choose **Connect to Git** and select this repository.
-3. Use these build settings:
+## Run it yourself
 
-   | Setting | Value |
-   |---|---|
-   | Framework preset | None |
-   | Build command | *(leave empty)* |
-   | Build output directory | `/` |
+Download or clone this repository and open `index.html` in a browser. There is nothing to build.
 
-4. Save and deploy.
+If you prefer a local server:
 
-Every push to the production branch then updates the site.
+```sh
+python3 -m http.server 8000
+```
 
-## Project layout
+Then open <http://localhost:8000>.
+
+You only need the internet for the fonts and for links to other sites. The 3D view needs WebGL, which current browsers have.
+
+## How it works
+
+The site is plain HTML, CSS and JavaScript. It has no framework, no build step and no server of its own.
+
+- **`data/` is the guide.** It holds every place, boss, item and path, and the rules for when each one becomes available or is lost.
+- **`js/` is the map.** It draws the zones from that data, finds the routes and works out what the player can do now.
+- **The browser keeps the progress.** Everything the player ticks goes through `js/store.js`.
+
+The flat map is an SVG drawing. On phones its ground is drawn as picture tiles instead, which uses less memory. The 3D view uses three.js.
+
+<details>
+<summary>What each file does</summary>
 
 ```text
 index.html          Page structure
 css/style.css       Styles
+
 data/zones.js       Zones, colours and landmarks
 data/bosses.js      Bosses
 data/npcs.js        Characters and lamps
 data/weapons.js     Weapons, firearms, shields and attire
 data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
-data/journey.js     The guided journey
-data/watcher.js     The small Amygdala picture
-data/hints.js       The hints behind "I'm stuck"
-data/run.js         The speedrun path
 data/when.js        What each entry needs first, and what ends its chance
-js/store.js         Saves progress in the browser, and the one place to connect a database
-js/shield.js        The spoiler shield: what is hidden, and names inside texts
-js/zones.js         Works out what can be done now, later or no longer in each zone
-js/board.js         Draws the flat map as picture tiles on phones
-js/touch.js         Names that make room, picking pins, double taps and gliding
-js/routes.js        Route graph, route finder and zone heights
-js/fixups.js        Links related entries and spaces out pins
-js/plans.js         Room and street plans
-js/art.js           Bird's-eye map drawing and pin symbols
-js/ways.js            Bridges, roads, caves and portals between zones (ways3d.js raises them in 3D)
-js/plates.js        Boss emblems, shown when a picture is missing
+data/journey.js     The guided journey
+data/run.js         The speedrun path
+data/hints.js       The hints behind "I'm stuck"
+data/watcher.js     The small Amygdala picture
+
 js/app.js           Interface, search, journey and flat map
-js/world3d.js       Layered 3D view
+js/store.js         Saves progress in the browser
+js/zones.js         Works out what can be done now, later or no longer
+js/shield.js        Hides spoilers, also inside texts
+js/routes.js        Route finder and zone heights
+js/hunts.js         Tonight's hunt
+js/night.js         Insight and the fog of the hunt
+js/card.js          Hunter's card
+js/art.js           Map drawing and pin symbols
+js/plans.js         Room and street plans
+js/ways.js          Bridges, roads, caves and portals between zones
+js/ways3d.js        The same ways in 3D
+js/world3d.js       The 3D view
+js/board.js         Draws the flat map as tiles on phones
+js/touch.js         Taps, swipes and names that make room
+js/plates.js        Boss emblems, shown when a picture is missing
+js/fixups.js        Links related entries and spaces out pins
+
 vendor/             three.js r158
-photos/             Boss pictures (pictures/, pictures-web/) and map figures (pins/, pins-web/), place paintings (places/, places-web/)
+photos/             Boss pictures, map figures, place paintings and lamp photos
+docs/               The pictures in this README
 ```
 
-## Edit the guide
+</details>
 
-Entries are plain JavaScript objects. Positions are percentages inside a zone, from the top left corner:
+## Change the guide
+
+Every entry is a small JavaScript object. `x` and `y` are percentages inside the zone, counted from its top left corner:
 
 ```js
 {
@@ -126,30 +159,37 @@ Entries are plain JavaScript objects. Positions are percentages inside a zone, f
 }
 ```
 
-Save the file and reload the page.
+Save the file and reload the page. If the entry can only be had after something else, or its chance can end, add that to `data/when.js`.
 
-## Boss pictures
+### Pictures
 
-Each boss has an original emblem. To replace one, save an image in `photos/pictures/` using the file name listed in [photos/README.txt](photos/README.txt).
+A boss without a picture shows a drawn emblem. [photos/README.txt](photos/README.txt) lists the folders and file names to use for your own pictures.
 
-Git ignores those images by default, because anything committed becomes public. If you have the right to share a picture, add it with:
+Git ignores new pictures by default, because anything committed becomes public. If you have the right to share one, add it with `git add -f`, and credit the artist.
 
-```sh
-git add -f photos/pictures-web/boss-cleric-beast.webp photos/pins-web/boss-cleric-beast.webp
-```
+## Publish it
 
-Credit the artist when you use someone else's work with permission.
+The repository is ready for Cloudflare Workers. `wrangler.jsonc` describes the site, and `.assetsignore` lists the files that stay off it.
+
+1. In the Cloudflare dashboard, open **Workers & Pages** and import the repository.
+2. Leave the build command empty and keep `npx wrangler deploy` as the deploy command.
+3. Make sure the Worker's name matches `name` in `wrangler.jsonc`.
+
+Every push to the branch you choose in Cloudflare then updates the site. Because it is only static files, any other static web host works too.
 
 ## Accuracy
 
 - The map is a schematic. Zone shapes, pin positions and heights are approximate.
-- Facts were gathered from community wikis and general knowledge, and some have only one source. Theories are labelled where they appear.
-- Corrections are welcome. Please open an issue with the name of the pin and what should change.
+- Facts come from community wikis and general knowledge, and some have only one source. Theories are labelled as theories.
+- The speedrun path was compared with the glitchless runs on [speedrun.com](https://www.speedrun.com/bloodborne) in December 2026.
+
+Found a mistake? Please open an issue with the name of the pin and what should change.
 
 ## Credits and legal
 
 - The map art, emblems, 3D scenery and guide text were made for this project with the help of Claude Code. Short dialogue excerpts belong to their owners.
+- Boss pictures, place paintings and lamp photos belong to their owners. Their credits are still being collected. If one is yours, please open an issue to have it credited or removed.
 - 3D rendering uses [three.js](https://threejs.org), under the MIT License.
-- Fonts are IM Fell English and Alegreya Sans, served by Google Fonts.
+- The fonts are IM Fell English and Alegreya Sans, served by Google Fonts.
 
 This is a non-commercial fan project. It is not affiliated with or endorsed by FromSoftware or Sony Interactive Entertainment. *Bloodborne* and its names are trademarks of their respective owners.
