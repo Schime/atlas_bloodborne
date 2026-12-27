@@ -29,7 +29,7 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Catch up in one tap:** say you have been somewhere, and only what cannot be skipped on the way is ticked. Everything else stays open.
 - **Where am I?** Tick the bosses you have beaten and the map fills in everything that must have come before.
 - **Sweep this zone:** one walk past everything you can do in a zone right now.
-- **Speedrun path:** the shortest way to an ending without glitches, step by step. It only shows with the help set to Everything.
+- **Speedrun path:** the fastest way to an ending without glitches, as the best speedrunners take it, step by step. It only shows with the help set to Everything.
 - **Save, load and reset:** keep your progress in a file or move it to another device. A reset keeps a copy, so you can bring it back.
 
 ## Run it
