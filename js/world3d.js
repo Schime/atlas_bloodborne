@@ -78,7 +78,7 @@ const ROOM = {
 const quad = (a, c, b, t) => [(1 - t) ** 2 * a.x + 2 * t * (1 - t) * c[0] + t * t * b.x, (1 - t) ** 2 * a.y + 2 * t * (1 - t) * c[1] + t * t * b.y];
 function course(e) { // 3D points along a route
   const a = e.a?.zone ? e.a : G.nodes[e.from], b = e.b?.zone ? e.b : G.nodes[e.to], ya = up(a.zone.id), yb = up(b.zone.id), p = [], N = e.inside ? 14 : 60, c = e.c || [(a.x + b.x) / 2, Math.min(a.y, b.y) - 160], arc = !e.inside && (e.kind === 'warp' || !e.kind || e.rite);
-  const [t1, t2] = e.span || [.2, .8];
+  let [t1, t2] = e.span || [.2, .8]; if (e.way === 'lift') { const m = (t1 + t2) / 2; t1 = m - .006; t2 = m + .006; } // a lift climbs all at once
   for (let i = 0; i <= N; i++) { const t = i / N, [x, y] = quad(a, c, b, t); let q = Math.max(0, Math.min(1, (t - t1) / (t2 - t1))); q = q * q * (3 - 2 * q); p.push(V(X(x), arc ? ya + (yb - ya) * t + Math.sin(t * Math.PI) * 190 + 6 : ya + (yb - ya) * q + 2.2, Z(y))); }
   return p;
 }
@@ -106,16 +106,8 @@ for (const z of BB.zones) {
   const mist = new T.Mesh(new T.PlaneGeometry(z.box[2] * 1.9, z.box[3] * 1.9).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: puff, color: tint(z.pal[1], .5), transparent: true, opacity: .2, depthWrite: false, side: 2 })); mist.position.set(X(z.box[0] + z.box[2] / 2), -75, Z(z.box[1] + z.box[3] / 2)); g.add(mist);
 }
 
-// ---------- ways between zones ----------
-const ways = [], stoneKit = [];
-for (const e of G.edges) if (!e.inside) {
-  const p = course(e), grp = new T.Group(); grp.userData = { e, a: G.nodes[e.from].zone.id, b: G.nodes[e.to].zone.id, warp: e.kind === 'warp' || e.rite }; world.add(grp); ways.push(grp);
-  if (grp.userData.warp) { const line = new T.Points(new T.BufferGeometry().setFromPoints(new T.CatmullRomCurve3(p).getSpacedPoints(110)), new T.PointsMaterial({ map: puff, color: e.rite ? '#d9b45a' : '#a98af0', size: 15, transparent: true, opacity: e.rite ? .3 : .6, depthWrite: false, blending: T.AdditiveBlending })); grp.add(line); continue; }
-  const cut = p.slice(Math.floor(e.span[0] * 60), Math.ceil(e.span[1] * 60) + 1), w = 22; grp.add(ribbon(p, w * .8, road, .6), ribbon(cut, w, under, -7));
-  const k = new Kit(); k.col = new T.Color('#a49c90'); let d = 0;
-  cut.forEach((q, i) => { if (!i) return; const v = q.clone().sub(cut[i - 1]), L = Math.hypot(v.x, v.z), a = Math.atan2(v.z, v.x), m = q.clone().add(cut[i - 1]).multiplyScalar(.5); d += L; k.at(m.x, m.z, a); for (const s of [-1, 1]) k.add('box', 'stone', 0, m.y - 8, s * w * .5, L + 2.5, 14, 2.2); if (d > 46) { d = 0; k.add('box', 'dark', 0, m.y - 190, 0, 9, 186, w * .8).add('box', 'stone', 0, m.y - 24, 0, 18, 16, w * .95); for (const s of [-1, 1]) k.add('box', 'stone', 0, m.y, s * w * .5, 4, 13, 4).add('pyr', 'stone', 0, m.y + 13, s * w * .5, 5, 9, 5); k.add('ball', 'glow', 0, m.y + 24, w * .5, 2.6, 3.6, 2.6); } });
-  k.build(grp);
-}
+// ---------- ways between zones, built in ways3d.js ----------
+const built = BB.ways3d({ T, V, X, Z, up, Kit, MAT, GEO, course, ribbon, road, under, std, paint, puff, rnd, stone }), ways = built.groups; for (const g of ways) world.add(g);
 
 // ---------- sky ----------
 const sprite = (map, o = {}) => new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, ...o }));
@@ -145,10 +137,10 @@ function layout() {
   for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); }
   const b = pins.find(p => p.userData.id === sel); if (b && b.userData.e.type === 'boss') { const p = b.position.clone().project(cam), h = host.clientHeight; hooks.stand((p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * h - 12, near2d(st.d), b.visible && p.z < 1); }
 }
-let fade = null; const tan = () => Math.tan(cam.fov * Math.PI / 360), near2d = d => (host.clientHeight / d / (2 * tan()) / 2) ** .7;
+let fade = null, lastTick = 0; const tan = () => Math.tan(cam.fov * Math.PI / 360), near2d = d => (host.clientHeight / d / (2 * tan()) / 2) ** .7;
 const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 function to(goal, ms, done) { const from = { ...st }, t0 = performance.now(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), q = ease(p); for (const k in goal) st[k] = from[k] + (goal[k] - from[k]) * q; dirty = true; if (goal.rise !== undefined) ren.shadowMap.needsUpdate = true; if (p >= 1) { tween = null; done?.(); } }; }
-function frame(t) { if (!on) return; fade?.(t); if (!on) return; tween?.(t); trip?.(t); if (dirty) { layout(); ren.render(scene, cam); dirty = false; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
+function frame(t) { if (!on) return; fade?.(t); if (!on) return; tween?.(t); trip?.(t); if (t - lastTick > (BB.lite ? 60 : 30) && !still()) { lastTick = t; built.tick(t); dirty = true; } if (dirty) { layout(); ren.render(scene, cam); dirty = false; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
 const size = () => { shift = -1; const w = host.clientWidth, h = host.clientHeight; ren.setPixelRatio(ratio); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
 const rs = new ResizeObserver(() => on && size()); rs.observe(host);
 const elev = (x, y) => { let b = null, m = 1e9; for (const z of BB.zones) { const [a, c, w, h] = z.box, d = Math.hypot(Math.max(a - x, 0, x - a - w), Math.max(c - y, 0, y - c - h)); if (d < m) { m = d; b = z; } } return up(b.id); };
@@ -177,6 +169,7 @@ function travel(legs, endNode, done) {
   const f = { ...st }, t0 = performance.now(), ms = Math.min(7500, 1100 + L * 3), still = matchMedia('(prefers-reduced-motion:reduce)').matches; tween = null;
   trip = t => { const q = still ? 1 : Math.min(1, Math.max(0, (t - t0) / ms)), b = Math.min(1, q * 3.5), w = b * b * (3 - 2 * b), a = c.getPointAt(ease(q)); lantern.position.copy(a).setY(a.y + 9); st.x = f.x + (a.x - f.x) * w; st.y = f.y + (a.y - f.y) * w; st.z = f.z + (a.z - f.z) * w; st.d = f.d + (780 - f.d) * w; st.po = f.po + (.98 - f.po) * w; dirty = true; if (q >= 1) { trip = null; done?.(); } };
 }
+const views = new Map();
 const matchD = k => host.clientHeight / k / (2 * tan());
 // The camera that shows exactly what the flat map shows.
 const spot = v => ({ x: X((host.clientWidth / 2 - v.x) / v.k), z: Z(((host.clientHeight - hooks.inset()) / 2 - v.y) / v.k), d: matchD(v.k) }), flat = v => Object.assign(st, { ...spot(v), y: 0, az: 0, po: .0001, rise: .002 });
@@ -200,6 +193,20 @@ return {
     to({ az: 0, po: .0001, rise: .002, y: 0, ...spot(v) }, 2600);
   },
   fly(x, y, k, lift = 0) { if (locked) return; trip = null; to({ ...goal(x, y, k, lift), ...(st.rise < 1 ? { rise: 1 } : {}) }, 1300); },
+  // Looks at a way between zones from the side, from the first angle that no building or cliff blocks.
+  look(e) {
+    if (locked) return; trip = null; const p = course(e), s = e.walk && e.span || [.42, .58], pt3 = f => p[Math.round((s[0] + (s[1] - s[0]) * f) * 60)], m = pt3(.5), a = pt3(.2), b = pt3(.8), turn = Math.atan2(b.x - a.x, b.z - a.z), d = e.walk ? Math.max(380, Math.min(820, a.distanceTo(b) * 1.9)) : 1100;
+    if (!views.has(e.i)) {
+      let best = null; const cast = new T.Raycaster();
+      for (const po of [1.05, .8, .55]) for (const o of e.way === 'door' || e.way === 'clock' ? [.5, -.5, 2.64, -2.64, .85, -.85] : [1.35, -1.35, .9, -.9, 1.8, -1.8]) { // doors and the clock are faced
+        const az = turn + o, c = V(m.x + d * Math.sin(po) * Math.sin(az), m.y + d * Math.cos(po), m.z + d * Math.sin(po) * Math.cos(az)); let bad = 0;
+        for (const f of [.12, .32, .5, .68, .88]) { const t = pt3(f).clone(); t.y += 12; const far = t.distanceTo(c); cast.set(c, t.sub(c).normalize()); cast.far = far - 14; for (const k in zones) { const z = zones[k].userData.z.box; ball.center.set(X(z[0] + z[2] / 2), up(k), Z(z[1] + z[3] / 2)); ball.radius = Math.hypot(z[2], z[3]) / 2 + 160; if (!cast.ray.intersectsSphere(ball)) continue; if (cast.intersectObject(zones[k], true).length) { bad++; break; } } }
+        const cost = bad + (1.05 - po) * .8; if (!best || cost < best.cost) best = { cost, az, po }; if (!bad) break;
+      }
+      views.set(e.i, best);
+    }
+    const w = views.get(e.i), az = st.az + Math.atan2(Math.sin(w.az - st.az), Math.cos(w.az - st.az)); to({ x: m.x, y: m.y, z: m.z, d, az, po: w.po, ...(st.rise < 1 ? { rise: 1 } : {}) }, 1500);
+  },
   home() { if (locked) return; trip = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, wipe, stop() { trip = null; },
   sync() { for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
   layer(ids) { only = ids && new Set(ids); for (const k in zones) zones[k].visible = !only || only.has(k); ren.shadowMap.needsUpdate = true; if (on) this.sync(); if (ids && !locked) { const b = ids.map(i => zones[i].userData.z.box), a = Math.min(...b.map(q => q[0])), c = Math.max(...b.map(q => q[0] + q[2])), d = Math.min(...b.map(q => q[1])), e = Math.max(...b.map(q => q[1] + q[3])); to({ x: X((a + c) / 2), z: Z((d + e) / 2), y: ids.reduce((s, i) => s + up(i), 0) / ids.length, d: Math.max(900, Math.max(c - a, (e - d) * 1.4) * 1.45), po: 1.02 }, 1300); } }
