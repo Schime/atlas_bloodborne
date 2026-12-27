@@ -16,6 +16,10 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Follow the journey:** 59 steps from the clinic to all three endings, with autoplay and warnings before you miss something.
 - **Find a route:** point at a lamp to see its photo and the way to it, then click two lamps for directions and the keys you need.
 - **Hunt this boss:** walks the way to a boss from your nearest lit lamp, then the boss rises.
+- **The night:** an Insight slider. The moon reddens as it rises, and from 40 the lesser Amygdalas show themselves on the buildings.
+- **Fog of the hunt:** mist covers the places and clears around lit lamps and defeated bosses. It is off until you switch it on.
+- **Tonight's hunt:** choose several bosses in a list or on the map and get the best order, the ways between them and what you need.
+- **Hunter's card:** a picture of your progress to save or share. It is drawn on your device.
 - **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
 - **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
 
@@ -35,12 +39,12 @@ An internet connection is only needed for the web fonts and the links to other s
 
 ## Controls
 
-| Action | Flat map | 3D layers |
-|---|---|---|
-| Move | Drag | Right-drag, or Shift and drag |
-| Turn | | Drag |
-| Zoom | Scroll or pinch | Scroll or pinch |
-| Open details | Click a pin, path, junction or zone | Click a pin or name |
+| Action | Flat map | 3D, mouse | 3D, touch |
+|---|---|---|---|
+| Move | Drag | Right-drag, or Shift and drag | Drag with one finger |
+| Turn and tilt | | Drag | Drag or twist with two fingers |
+| Zoom | Scroll or pinch | Scroll | Pinch |
+| Open details | Click a pin, path, junction or zone | Click a pin or name | Tap a pin or name |
 
 ## Publish it
 
@@ -78,6 +82,7 @@ data/weapons.js     Weapons, firearms, shields and attire
 data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
+data/watcher.js     The small Amygdala picture
 js/store.js         Saves progress in the browser, and the one place to connect a database
 js/board.js         Draws the flat map as picture tiles on phones
 js/touch.js         Names that make room, picking pins, double taps and gliding

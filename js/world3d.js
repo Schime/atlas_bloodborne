@@ -3,14 +3,14 @@
 BB.make3d = (host, hooks) => {
 const T = THREE, G = BB.graph, [W, H] = BB.world, V = (x, y, z) => new T.Vector3(x, y, z), rnd = BB.art.rng;
 const LV = BB.heights, up = id => LV[id] ?? 0, X = x => x - W / 2, Z = y => y - H / 2;
-const el = document.createElement('canvas'); el.id = 'gl'; el.tabIndex = 0; el.setAttribute('aria-label', 'Layered 3D map. Drag to turn, right-drag to move, scroll to zoom.'); host.prepend(el);
+const el = document.createElement('canvas'); el.id = 'gl'; el.tabIndex = 0; el.setAttribute('aria-label', 'Layered 3D map. Drag to turn, right-drag to move, scroll to zoom. On a touch screen one finger moves, two turn and zoom.'); host.prepend(el);
 const ren = new T.WebGLRenderer({ canvas: el, antialias: true, powerPreference: BB.lite ? 'default' : 'high-performance' });
 ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false; ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.75;
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(38, 1, 8, 16000), world = new T.Group(), marks = new T.Group(); scene.add(world, marks);
 scene.background = new T.Color('#1a212c'); scene.fog = new T.FogExp2('#232c39', .00017);
 
 // ---------- light ----------
-scene.add(new T.HemisphereLight('#a9b8d2', '#4a4442', 2.1));
+const sky = new T.HemisphereLight('#a9b8d2', '#4a4442', 2.1); scene.add(sky);
 const moonlight = new T.DirectionalLight('#dfe7fb', 3.6); moonlight.position.set(-1500, 2600, -1300); moonlight.castShadow = true; moonlight.shadow.mapSize.set(BB.lite ? 2048 : 4096, BB.lite ? 2048 : 4096); moonlight.shadow.bias = -.0006; moonlight.shadow.normalBias = 1.5;
 Object.assign(moonlight.shadow.camera, { left: -2100, right: 2100, top: 1900, bottom: -1900, near: 100, far: 6500 }); scene.add(moonlight);
 const ember = new T.DirectionalLight('#d8a888', .5); ember.position.set(1800, 500, 1400); scene.add(ember);
@@ -113,16 +113,26 @@ const built = BB.ways3d({ T, V, X, Z, up, Kit, MAT, GEO, course, ribbon, road, u
 const sprite = (map, o = {}) => new T.Sprite(new T.SpriteMaterial({ map, transparent: true, depthWrite: false, fog: false, ...o }));
 const moonTex = paint(512, 512, (g, w) => { const r = rnd('moon'); let d = g.createRadialGradient(256, 256, 90, 256, 256, 256); d.addColorStop(0, 'rgba(230,210,180,.55)'); d.addColorStop(.35, 'rgba(170,130,110,.16)'); d.addColorStop(1, 'transparent'); g.fillStyle = d; g.fillRect(0, 0, w, w); g.beginPath(); g.arc(256, 256, 104, 0, 7); g.clip(); g.fillStyle = '#e9dcc3'; g.fillRect(0, 0, w, w); for (let i = 0; i < 46; i++) { const x = 150 + r() * 212, y = 150 + r() * 212, q = 5 + r() * 34; d = g.createRadialGradient(x, y, 0, x, y, q); d.addColorStop(0, 'rgba(120,100,84,.3)'); d.addColorStop(1, 'transparent'); g.fillStyle = d; g.fillRect(0, 0, w, w); } });
 const moon = sprite(moonTex); moon.scale.set(2600, 2600, 1); moon.position.set(-2600, 2100, -6200); scene.add(moon);
-{ const r = rnd('cloud'); for (let i = 0; i < 26; i++) { const c = sprite(puff, { color: i % 3 ? '#27303f' : '#3a2f38', opacity: .34 }); c.scale.set(2600 + r() * 2600, 700 + r() * 800, 1); const a = r() * 6.28; c.position.set(Math.cos(a) * 7000, -900 + r() * 3000, Math.sin(a) * 7000); scene.add(c); } }
+const banks = []; { const r = rnd('cloud'); for (let i = 0; i < 26; i++) { const c = sprite(puff, { color: i % 3 ? '#27303f' : '#3a2f38', opacity: .34 }); c.scale.set(2600 + r() * 2600, 700 + r() * 800, 1); const a = r() * 6.28; c.position.set(Math.cos(a) * 7000, -900 + r() * 3000, Math.sin(a) * 7000); scene.add(c); banks.push(c); } }
+
+// ---------- the night: Insight and the fog of the hunt ----------
+// The fog is the flat map's picture, laid over each zone in a few sheets so that towers rise out of it.
+const [FX, FY, FW, FH] = BB.night.area, fogTex = new T.CanvasTexture(Object.assign(document.createElement('canvas'), { width: FW / 4, height: FH / 4 })), fogs = []; fogTex.colorSpace = T.SRGBColorSpace; let fogNow = null;
+{ const levels = BB.lite ? [22, 58] : [16, 40, 68], mat = new T.MeshBasicMaterial({ map: fogTex, transparent: true, color: '#8b909c', opacity: BB.lite ? .7 : .57, depthWrite: false });
+  for (const z of BB.zones) { const [a, b, w, h] = z.box, x = a - 42, y = b - 42, ww = w + 84, hh = h + 84; for (const l of levels) { const g = new T.PlaneGeometry(ww, hh).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, (x + u.getX(i) * ww - FX) / FW, 1 - (y + (1 - u.getY(i)) * hh - FY) / FH); const m = new T.Mesh(g, mat); m.position.set(X(x + ww / 2), l, Z(y + hh / 2)); m.renderOrder = 1 + l / 100; m.visible = false; m.raycast = () => {}; zones[z.id].add(m); fogs.push(m); } } }
+const watchers = [], eyes = new Image(); eyes.onload = () => { const t = new T.Texture(eyes); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; for (const [id, x, y, w, turned, high] of BB.night.WATCHERS) { let map = t; if (turned) { map = t.clone(); map.wrapS = T.RepeatWrapping; map.repeat.x = -1; map.offset.x = 1; map.needsUpdate = true; } const s = sprite(map, { fog: true, color: '#b9b0bd', alphaTest: .05 }); s.center.set(.5, .1); s.scale.set(w * 1.25, w * .97, 1); s.position.set(X(x), high, Z(y)); s.raycast = () => {}; s.visible = false; zones[id].add(s); watchers.push(s); } night(); }; eyes.src = BB.watcher;
+const dusk = [[sky.color, '#a9b8d2', '#e08a88'], [sky.groundColor, '#4a4442', '#4e2f30'], [moonlight.color, '#dfe7fb', '#ff9c84'], [scene.background, '#1a212c', '#2b0f16'], [scene.fog.color, '#232c39', '#3c141c'], [moon.material.color, '#ffffff', '#ff5a40'], ...banks.map((c, i) => [c.material.color, i % 3 ? '#27303f' : '#3a2f38', i % 3 ? '#45202a' : '#54232a'])].map(([c, a, b]) => [c, new T.Color(a), new T.Color(b)]);
+function night() { const n = hooks.night(); for (const [c, a, b] of dusk) c.lerpColors(a, b, n.red); for (const s of watchers) s.visible = n.eyes; if (n.fog !== fogNow || n.moving) { fogNow = n.fog; if (n.fog) { fogTex.image = n.fog; fogTex.needsUpdate = true; } for (const m of fogs) m.visible = !!n.fog; } dirty = true; }
 
 // ---------- pins and names ----------
 const pinTex = {}, disc = (k, big) => pinTex[k] ||= paint(96, 96, g => { g.translate(48, 48); g.beginPath(); g.arc(0, 0, 42, 0, 7); g.fillStyle = big ? '#4a120e' : '#14110f'; g.fill(); g.lineWidth = 5; g.strokeStyle = BB.kinds[k][1]; g.stroke(); g.scale(2.5, 2.5); g.translate(-12, -12); g.fillStyle = big ? '#ffe2d2' : BB.kinds[k][1]; g.fill(new Path2D(BB.kinds[k][2]), 'evenodd'); });
 const slain = paint(96, 96, g => { g.drawImage(disc('boss', true).image, 0, 0); g.globalCompositeOperation = 'saturation'; g.fillStyle = '#777'; g.beginPath(); g.arc(48, 48, 45, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over'; g.translate(48, 48); g.scale(2.5, 2.5); g.fillStyle = '#c3202a'; g.fill(new Path2D('M-15 11Q-3 1 16-13Q4 5-15 11zM-9 15Q3 7 15-3Q6 9-9 15z')); });
+const counted = {}, numbered = (n, dead) => counted[n + '|' + dead] ||= paint(96, 96, g => { g.drawImage((dead ? slain : disc('boss', true)).image, 4, 14, 80, 80); g.beginPath(); g.arc(72, 24, 22, 0, 7); g.fillStyle = dead ? '#6b625c' : '#f3dcb4'; g.fill(); g.fillStyle = '#1a0f0c'; g.font = `700 ${n > 9 ? 26 : 32}px 'Alegreya Sans',sans-serif`; g.textAlign = 'center'; g.fillText(n, 72, 34); });
 const words = (s, col, px) => { const c = document.createElement('canvas').getContext('2d'), f = `${px}px "IM Fell English", Georgia, serif`; c.font = f; const w = Math.ceil(c.measureText(s).width) + 24, h = px * 1.5; const t = paint(w, h, g => { g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = px / 6; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,8,10,.85)'; g.strokeText(s, w / 2, h / 2); g.fillStyle = col; g.fillText(s, w / 2, h / 2); }); return [t, w / h]; };
 const pins = [], names = [], put = (s, x, y, zid, h) => { s.userData.p = [X(x), up(zid) + h, Z(y)]; s.userData.zid = zid; marks.add(s); return s; };
 for (const e of BB.entries) { const k = BB.kindOf(e), z = zones[e.zone]?.userData.z; if (!z) continue; const s = sprite(disc(k, e.type === 'boss'), { sizeAttenuation: false, depthTest: e.type === 'item' || e.type === 'lamp' }), q = e.type === 'boss' ? .036 : e.type === 'npc' ? .027 : .021; s.scale.set(q, q, 1); s.userData = { id: e.id, q, e }; s.renderOrder = e.type === 'boss' ? 6 : 5; pins.push(put(s, z.box[0] + e.x / 100 * z.box[2], z.box[1] + e.y / 100 * z.box[3], z.id, e.type === 'boss' ? 74 : e.type === 'npc' ? 46 : 26)); }
 for (const z of BB.zones) { const [t, r] = words(z.name, z.pal[2], 72), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.034 * r, .034, 1); s.renderOrder = 8; s.userData = { zone: z.id, s: [.034 * r, .034] }; names.push(put(s, z.box[0] + z.box[2] / 2, z.box[1] + z.box[3] / 2, z.id, 190)); }
-for (const n of Object.values(G.nodes)) { const [t, r] = words(n.name, '#efe6d8', 40), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.02 * r, .02, 1); s.renderOrder = 7; s.userData = { node: n.key }; names.push(put(s, n.x, n.y, n.zone.id, 12)); }
+for (const n of Object.values(G.nodes)) { const [t, r] = words(n.name, '#efe6d8', 40), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.02 * r, .02, 1); s.renderOrder = 7; s.userData = { node: n.key, s: [.02 * r, .02] }; names.push(put(s, n.x, n.y, n.zone.id, 12)); }
 
 // ---------- camera ----------
 const st = { x: 0, y: 0, z: 0, d: 3600, az: 0, po: .0001, rise: .002 }; const frus = new T.Frustum(), ball = new T.Sphere(); let ratio = Math.min(devicePixelRatio, BB.lite ? 1.5 : 2), slow = 0, lastT = 0, shift = 0, locked = false, dirty = true, on = false, tween = null, only = null, sel = null;
@@ -133,8 +143,9 @@ function layout() {
   cam.updateMatrixWorld(); frus.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   for (const k in zones) { const b = zones[k].userData.z.box; ball.center.set(X(b[0] + b[2] / 2), up(k) * st.rise, Z(b[1] + b[3] / 2)); ball.radius = Math.hypot(b[2], b[3]) / 2 + 220; zones[k].visible = (!only || only.has(k)) && (ren.shadowMap.needsUpdate || frus.intersectsSphere(ball)); }
   const slim = host.clientWidth <= 720, inset = hooks.inset(); if (inset !== shift) { shift = inset; const w = host.clientWidth, h = host.clientHeight; inset ? cam.setViewOffset(w, h, 0, inset / 2, w, h) : cam.clearViewOffset(); }
-  const near = markSize = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d));
-  const picking = hooks.picking(); for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (picking || u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); }
+  // Marks are measured against the height of the view, so on a phone on its side they are drawn larger to stay readable.
+  const grow = Math.max(1, Math.min(2.6, 560 / host.clientHeight)), near = markSize = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d)) * grow;
+  const picking = hooks.picking(); for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (picking || u.n || u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); else if (u.node) m.scale.set(u.s[0] * grow, u.s[1] * grow, 1); }
   sortNames(near);
   const b = pins.find(p => p.userData.id === sel); if (b && b.userData.e.type === 'boss') { const p = b.position.clone().project(cam), h = host.clientHeight; hooks.stand((p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * h - 12, near2d(st.d), b.visible && p.z < 1); }
 }
@@ -152,37 +163,48 @@ const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 function to(goal, ms, done) { const from = { ...st }, t0 = performance.now(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), q = ease(p); for (const k in goal) st[k] = from[k] + (goal[k] - from[k]) * q; dirty = true; if (goal.rise !== undefined) ren.shadowMap.needsUpdate = true; if (p >= 1) { tween = null; done?.(); } }; }
 function frame(t) { if (!on) return; fade?.(t); if (!on) return; tween?.(t); trip?.(t); drift?.(t); if (t - lastTick > (BB.lite ? 60 : 30) && !still()) { lastTick = t; built.tick(t); dirty = true; } if (dirty) { again = false; layout(); ren.render(scene, cam); dirty = again; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
 const size = () => { shift = -1; const w = host.clientWidth, h = host.clientHeight; ren.setPixelRatio(ratio); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
-const rs = new ResizeObserver(() => on && size()); rs.observe(host);
+// Drawn at once, because a canvas goes blank when its size changes.
+const rs = new ResizeObserver(() => { if (!on) return; size(); layout(); ren.render(scene, cam); }); rs.observe(host);
 const elev = (x, y) => { let b = null, m = 1e9; for (const z of BB.zones) { const [a, c, w, h] = z.box, d = Math.hypot(Math.max(a - x, 0, x - a - w), Math.max(c - y, 0, y - c - h)); if (d < m) { m = d; b = z; } } return up(b.id); };
 
 // ---------- pointer ----------
 const taps = BB.taps(), swipe = BB.swipe(), pt = new Map(); let moved = 0, gap = 0, btn = 0; const loc = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
-const pan = (dx, dy) => { const k = st.d * .0011, c = Math.cos(st.az), s = Math.sin(st.az); st.x -= (dx * c + dy * s) * k; st.z -= (dy * c - dx * s) * k; st.x = Math.max(-1900, Math.min(1900, st.x)); st.z = Math.max(-1300, Math.min(1300, st.z)); dirty = true; };
+// The ground follows the finger, whatever the size of the view.
+const reach = () => st.d * 2 * tan() / host.clientHeight;
+const pan = (dx, dy) => { dy *= Math.min(2, 1 / Math.max(.1, Math.cos(st.po))); const k = reach(), c = Math.cos(st.az), s = Math.sin(st.az); st.x -= (dx * c + dy * s) * k; st.z -= (dy * c - dx * s) * k; st.x = Math.max(-1900, Math.min(1900, st.x)); st.z = Math.max(-1300, Math.min(1300, st.z)); dirty = true; };
 const spin = (dx, dy) => { st.az -= dx * .005; st.po = Math.max(.05, Math.min(1.5, st.po - dy * .004)); dirty = true; }, zoom = f => { st.d = Math.max(170, Math.min(6500, st.d * f)); dirty = true; };
 const span = () => { const [a, b] = [...pt.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+// One finger moves the map like the flat one. Two turn, tilt and zoom it.
+let lean = 0; const angle = () => { const [a, b] = [...pt.values()]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
 const ray = new T.Raycaster(), pick = p => { ray.setFromCamera(new T.Vector2(p[0] / el.clientWidth * 2 - 1, 1 - p[1] / el.clientHeight * 2), cam); return ray.intersectObjects(marks.children.filter(m => m.visible && m.userData.p && m.userData.seen !== false)).sort((a, b) => b.object.renderOrder - a.object.renderOrder)[0]?.object.userData; };
 el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; hooks.lost(); });
-el.addEventListener('pointerdown', e => { if (locked) return; tween = null; trip = null; drift = null; hooks.unask(); hooks.touch(); if (!pt.size) { moved = 0; swipe.start(); taps.hold(); btn = e.button || (e.shiftKey ? 2 : 0); } pt.set(e.pointerId, loc(e)); el.setPointerCapture(e.pointerId); if (pt.size === 2) { gap = span(); moved = 99; taps.cancel(); } });
-el.addEventListener('pointermove', e => { const p = loc(e), o = pt.get(e.pointerId); if (!o) { const u = pick(p); el.style.cursor = u ? 'pointer' : 'grab'; return hooks.tip(u?.e ? [u.e.name, u.e.short] : u?.node ? [G.nodes[u.node].name, 'Click for ways on from here'] : null, p, u?.e?.id); } const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.hypot(dx, dy); pt.set(e.pointerId, p); swipe.add(...p, e.timeStamp); if (moved < 5) return; taps.cancel(); hooks.tip(null); if (pt.size === 2) { const g = span(); zoom(gap / g); gap = g; pan(dx / 2, dy / 2); swipe.start(); } else btn ? pan(dx, dy) : spin(dx, dy); });
+el.addEventListener('pointerdown', e => { if (locked) return; tween = null; trip = null; drift = null; hooks.unask(); hooks.touch(); if (!pt.size) { moved = 0; swipe.start(); taps.hold(); btn = e.pointerType !== 'mouse' || e.shiftKey ? 2 : e.button; } pt.set(e.pointerId, loc(e)); el.setPointerCapture(e.pointerId); if (pt.size === 2) { gap = span(); lean = angle(); moved = 99; taps.cancel(); } });
+el.addEventListener('pointermove', e => { const p = loc(e), o = pt.get(e.pointerId); if (!o) { const u = pick(p); el.style.cursor = u ? 'pointer' : 'grab'; return hooks.tip(u?.e ? [u.e.name, u.e.short] : u?.node ? [G.nodes[u.node].name, 'Click for ways on from here'] : null, p, u?.e?.id); } const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.hypot(dx, dy); pt.set(e.pointerId, p); swipe.add(...p, e.timeStamp); if (moved < 5) return; taps.cancel(); hooks.tip(null); if (pt.size === 2) { const g = span(); const a = angle(); zoom(gap / g); gap = g; st.az += Math.atan2(Math.sin(a - lean), Math.cos(a - lean)); lean = a; spin(dx / 2, dy / 2); swipe.start(); } else btn ? pan(dx, dy) : spin(dx, dy); });
 const end = e => {
   if (!pt.delete(e.pointerId) || pt.size || e.type === 'pointercancel' || locked) return;
   if (moved > 5) { let v = swipe.speed(e.timeStamp), last = performance.now(); const push = btn ? pan : spin; if (v) drift = t => { const d = Math.max(0, Math.min(50, t - last)), f = Math.exp(-d / 240); last = t; push(v[0] * d, v[1] * d); v = [v[0] * f, v[1] * f]; if (Math.hypot(...v) < .02) drift = null; }; return; }
   const p = loc(e), u = pick(p), unit = host.clientHeight / (2 * tan()), near = u?.node ? [] : BB.near(pins.filter(m => m.visible).map(m => { const [x, y, ok] = at2(m); return { id: m.userData.id, x: ok ? x : -1e4, y, r: m.scale.y * unit / 2 }; }), p, e.pointerType !== 'mouse');
   if (near.length) { taps.cancel(); hooks.choose(near, p); } else if (u && !u.zone) { taps.cancel(); hooks.open(u.id, u.node); }
-  else taps.tap(p, e.timeStamp, () => hooks.away(u?.zone), () => { if (locked) return; const k = st.d * .0011 * .45, c = Math.cos(st.az), s = Math.sin(st.az), dx = p[0] - host.clientWidth / 2, dy = p[1] - (host.clientHeight - hooks.inset()) / 2; to({ d: Math.max(170, st.d * .55), x: Math.max(-1900, Math.min(1900, st.x + (dx * c + dy * s) * k)), z: Math.max(-1300, Math.min(1300, st.z + (dy * c - dx * s) * k)) }, 420); });
+  else taps.tap(p, e.timeStamp, () => hooks.away(u?.zone), () => { if (locked) return; const k = reach() * .45, c = Math.cos(st.az), s = Math.sin(st.az), dx = p[0] - host.clientWidth / 2, dy = p[1] - (host.clientHeight - hooks.inset()) / 2; to({ d: Math.max(170, st.d * .55), x: Math.max(-1900, Math.min(1900, st.x + (dx * c + dy * s) * k)), z: Math.max(-1300, Math.min(1300, st.z + (dy * c - dx * s) * k)) }, 420); });
 };
 el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 el.addEventListener('wheel', e => { e.preventDefault(); if (locked) return; tween = null; drift = null; hooks.unask(); taps.cancel(); zoom(Math.exp(e.deltaY * (e.deltaMode ? .04 : .0012))); }, { passive: false });
 el.addEventListener('keydown', e => { if (locked) return; const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (m) { e.preventDefault(); e.shiftKey ? spin(m[0] / 2, m[1] / 2) : pan(...m); } else if (e.key === '+' || e.key === '=') zoom(.8); else if (e.key === '-') zoom(1.25); });
 
 // ---------- lantern walk ----------
-let trip = null; const lantern = new T.Group(), flame = sprite(puff, { color: '#ffc46b', blending: T.AdditiveBlending, depthTest: false }), lamp = new T.PointLight('#ffb45e', 60000, 420); flame.scale.set(70, 70, 1); flame.renderOrder = 9; lantern.add(flame, lamp); lantern.visible = false; world.add(lantern); let line = null;
-const wipe = () => { if (line) { world.remove(line); line.geometry.dispose(); line = null; } lantern.visible = false; trip = null; dirty = true; };
-function travel(legs, endNode, done, blood) {
-  if (locked) return; wipe(); let p = legs.flatMap(l => { const c = course(l.e); return l.fwd ? c : c.reverse(); }); if (p.length < 2) { p = [V(X(endNode.x), up(endNode.zone.id), Z(endNode.y))]; p.push(p[0].clone().add(V(.5, 0, 0))); }
+let trip = null; const lantern = new T.Group(), flame = sprite(puff, { color: '#ffc46b', blending: T.AdditiveBlending, depthTest: false }), lamp = new T.PointLight('#ffb45e', 60000, 420); flame.scale.set(70, 70, 1); flame.renderOrder = 9; lantern.add(flame, lamp); lantern.visible = false; world.add(lantern); let line = null, lines = [];
+const wipe = () => { for (const l of lines) { world.remove(l); l.geometry.dispose(); l.material.dispose(); } lines = []; line = null; lantern.visible = false; trip = null; dirty = true; };
+// Draws a route and gives its curve.
+function lay(legs, endNode, blood, thick = 2.3) {
+  let p = legs.flatMap(l => { const c = course(l.e); return l.fwd ? c : c.reverse(); }); if (p.length < 2) { p = [V(X(endNode.x), up(endNode.zone.id), Z(endNode.y))]; p.push(p[0].clone().add(V(.5, 0, 0))); }
   p = p.filter((q, i) => !i || q.distanceTo(p[i - 1]) > .4); if (p.length < 2) p.push(p[0].clone().add(V(.5, 0, 0)));
-  const c = new T.CatmullRomCurve3(p.map(q => q.clone().setY(q.y + 7)), false, 'centripetal'), L = c.getLength(); line = new T.Mesh(new T.TubeGeometry(c, Math.min(900, p.length * 5), 2.3, 6), new T.MeshBasicMaterial({ color: blood ? '#e8402f' : '#ffc46b', depthTest: false, transparent: true, opacity: .85 })); line.renderOrder = 4; world.add(line); lantern.visible = true;
+  const c = new T.CatmullRomCurve3(p.map(q => q.clone().setY(q.y + 7)), false, 'centripetal'); line = new T.Mesh(new T.TubeGeometry(c, Math.min(900, p.length * 5), thick, 6), new T.MeshBasicMaterial({ color: blood ? '#e8402f' : '#ffc46b', depthTest: false, transparent: true, opacity: .85 })); line.renderOrder = 4; world.add(line); lines.push(line); return c;
+}
+// Several routes at once, without walking them.
+function trace(routes) { wipe(); for (const legs of routes) if (legs.length) lay(legs, null, true, 7); dirty = true; }
+function travel(legs, endNode, done, blood) {
+  if (locked) return; wipe(); const c = lay(legs, endNode, blood), L = c.getLength(); lantern.visible = true;
   const f = { ...st }, t0 = performance.now(), ms = Math.min(7500, 1100 + L * 3), still = matchMedia('(prefers-reduced-motion:reduce)').matches; tween = null;
   trip = t => { const q = still ? 1 : Math.min(1, Math.max(0, (t - t0) / ms)), b = Math.min(1, q * 3.5), w = b * b * (3 - 2 * b), a = c.getPointAt(ease(q)); lantern.position.copy(a).setY(a.y + 9); st.x = f.x + (a.x - f.x) * w; st.y = f.y + (a.y - f.y) * w; st.z = f.z + (a.z - f.z) * w; st.d = f.d + (780 - f.d) * w; st.po = f.po + (.98 - f.po) * w; dirty = true; if (q >= 1) { trip = null; done?.(); } };
 }
@@ -197,9 +219,9 @@ return {
   get on() { return on; },
   // Both views are lined up exactly while one fades into the other, so neither switch has a visible cut.
   enter(v, aim, fin) {
-    on = locked = true; el.hidden = false; size(); flat(v); this.sync(); ren.shadowMap.needsUpdate = true; layout(); ren.render(scene, cam);
+    on = locked = true; el.hidden = false; size(); flat(v); night(); this.sync(); ren.shadowMap.needsUpdate = true; layout(); ren.render(scene, cam);
     requestAnimationFrame(() => requestAnimationFrame(() => { requestAnimationFrame(frame);
-      blend(1, 0, 1300, null); const near = st.d < 2000;
+      blend(1, 0, 1300, null); const near = v.k > .5;
       setTimeout(() => to({ ...(aim ? goal(...aim) : near ? { y: elev(st.x + W / 2, st.z + H / 2), d: Math.max(760, st.d * .9), po: .98 } : HOME), az: aim || near ? -.38 : HOME.az, rise: 1 }, 3400, () => { locked = false; fin(); }), still() ? 0 : 450);
     }));
   },
@@ -224,8 +246,8 @@ return {
     }
     const w = views.get(e.i), az = st.az + Math.atan2(Math.sin(w.az - st.az), Math.cos(w.az - st.az)); to({ x: m.x, y: m.y, z: m.z, d, az, po: w.po, ...(st.rise < 1 ? { rise: 1 } : {}) }, 1500);
   },
-  home() { if (locked) return; trip = drift = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, wipe, stop() { trip = null; },
-  sync() { for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
+  home() { if (locked) return; trip = drift = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, trace, wipe, night, stop() { trip = null; },
+  sync() { for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; p.userData.n = r.n; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.n ? numbered(r.n, r.found) : r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
   layer(ids) { only = ids && new Set(ids); for (const k in zones) zones[k].visible = !only || only.has(k); ren.shadowMap.needsUpdate = true; if (on) this.sync(); if (ids && !locked) { const b = ids.map(i => zones[i].userData.z.box), a = Math.min(...b.map(q => q[0])), c = Math.max(...b.map(q => q[0] + q[2])), d = Math.min(...b.map(q => q[1])), e = Math.max(...b.map(q => q[1] + q[3])); to({ x: X((a + c) / 2), z: Z((d + e) / 2), y: ids.reduce((s, i) => s + up(i), 0) / ids.length, d: Math.max(900, Math.max(c - a, (e - d) * 1.4) * 1.45), po: 1.02 }, 1300); } }
 };
 };

@@ -34,10 +34,21 @@
     <div id="which" hidden role="group" aria-label="Which one?"></div>
     <form id="router" hidden aria-label="Route finder"><label for="rfrom">From</label><select id="rfrom"></select><label for="rto">To</label><select id="rto"></select><button type="button" id="rswap">Swap</button><button type="button" id="rclose">Close</button></form>
     <div id="guide" hidden aria-label="Journey"><div id="gbar"><i></i></div><p id="gtitle"></p><div class="row"><button id="gprev">Back</button><button id="gplay">Play</button><button id="gnext">Next</button><label class="check"><input type="checkbox" id="gopt"> Main path only</label><button id="gclose">Close</button></div></div>
-    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Whole map</button></div>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Whole map</button><button id="bnight" aria-expanded="false" aria-controls="nightbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-9 20 0q-10 9-20 0z"/><circle cx="12" cy="12" r="3.2"/></svg>The night</button><button id="bfull" hidden aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div>
+    <div id="nightbox" hidden role="group" aria-label="The night">
+      <div class="line"><label for="insight">Insight</label><output id="insightnow" for="insight">0</output><button id="nclose" aria-label="Close">✕</button></div>
+      <div><p id="insighthelp">Set this to the Insight you have in the game, to see what it reveals.</p><input type="range" id="insight" min="0" max="99" value="0" aria-describedby="insighthelp"><p id="insightsay"></p><p id="insightnext"></p></div>
+      <div>      <label class="check"><input type="checkbox" id="fog"> Fog of the hunt</label><p id="fogsay"></p>
+      <div class="links"><button id="btonight">Tonight's hunt</button><button id="bcard">Hunter's card</button></div></div>
+    </div>
   </section>
-  <aside id="panel" aria-live="polite" aria-label="Details"></aside>
+  <aside id="panel" class="home" aria-live="polite" aria-label="Details"></aside>
 </main>
+<dialog id="card" aria-labelledby="cardtitle"><div class="line"><h2 id="cardtitle">Hunter's card</h2><button id="cardx" aria-label="Close">✕</button></div>
+  <label for="cardname">Name on the card</label><input id="cardname" maxlength="24" autocomplete="off" placeholder="Type your name">
+  <div id="cardpic"><canvas id="cardimg" width="1080" height="1350" role="img" aria-label="A picture of your progress"></canvas></div>
+  <div class="links"><button id="cardsave">Save picture</button><button id="cardshare" hidden>Share</button></div><p class="fine">The card is made on this device. Nothing is sent anywhere unless you share it.</p>
+</dialog>
 <script src="data/zones.js"></script>
 <script src="data/bosses.js"></script>
 <script src="data/npcs.js"></script>
@@ -45,6 +56,7 @@
 <script src="data/items.js"></script>
 <script src="data/trails.js"></script>
 <script src="data/journey.js"></script>
+<script src="data/watcher.js"></script>
 <script src="js/store.js"></script>
 <script src="js/fixups.js"></script>
 <script src="js/routes.js"></script>
@@ -54,6 +66,9 @@
 <script src="js/touch.js"></script>
 <script src="js/plates.js"></script>
 <script src="js/board.js"></script>
+<script src="js/hunts.js"></script>
+<script src="js/night.js"></script>
+<script src="js/card.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
