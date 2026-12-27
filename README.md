@@ -77,6 +77,8 @@ data/weapons.js     Weapons, firearms, shields and attire
 data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
+js/board.js         Draws the flat map as picture tiles on phones
+js/touch.js         Names that make room, picking pins, double taps and gliding
 js/routes.js        Route graph, route finder and zone heights
 js/fixups.js        Links related entries and spaces out pins
 js/plans.js         Room and street plans

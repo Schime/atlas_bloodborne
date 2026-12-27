@@ -133,30 +133,47 @@ function layout() {
   cam.updateMatrixWorld(); frus.setFromProjectionMatrix(M4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   for (const k in zones) { const b = zones[k].userData.z.box; ball.center.set(X(b[0] + b[2] / 2), up(k) * st.rise, Z(b[1] + b[3] / 2)); ball.radius = Math.hypot(b[2], b[3]) / 2 + 220; zones[k].visible = (!only || only.has(k)) && (ren.shadowMap.needsUpdate || frus.intersectsSphere(ball)); }
   const slim = host.clientWidth <= 720, inset = hooks.inset(); if (inset !== shift) { shift = inset; const w = host.clientWidth, h = host.clientHeight; inset ? cam.setViewOffset(w, h, 0, inset / 2, w, h) : cam.clearViewOffset(); }
-  const near = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d));
+  const near = markSize = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d));
   for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); }
+  sortNames(near);
   const b = pins.find(p => p.userData.id === sel); if (b && b.userData.e.type === 'boss') { const p = b.position.clone().project(cam), h = host.clientHeight; hooks.stand((p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * h - 12, near2d(st.d), b.visible && p.z < 1); }
 }
-let fade = null, lastTick = 0; const tan = () => Math.tan(cam.fov * Math.PI / 360), near2d = d => (host.clientHeight / d / (2 * tan()) / 2) ** .7;
+// Names make room for each other and for the boss, and fade instead of blinking while the camera turns.
+let markSize = 1; const at2 = m => { V2.copy(m.position).project(cam); return [(V2.x + 1) / 2 * host.clientWidth, (1 - V2.y) / 2 * host.clientHeight, V2.z < 1]; }, V2 = V(0, 0, 0);
+function sortNames(near) {
+  const w = host.clientWidth, h = host.clientHeight, unit = h / (2 * tan()), list = [], blocks = [], dots = [];
+  for (const p of pins) if (p.visible) { const [x, y, ok] = at2(p); if (!ok) continue; const boss = p.userData.e.type === 'boss', r = p.scale.y * unit / 2; if (p.userData.id === sel && boss && !p.userData.found) { const g = Math.max(.3, Math.min(1.25, near2d(st.d))) * Math.min(w <= 720 ? 170 : 250, h * .3); blocks.push([x - g * .5, y - g, x + g * .5, y]); } dots.push([x, y, r, boss]); }
+  for (const m of names) { const u = m.userData; if (!m.visible) { u.seen = false; m.material.opacity = 0; continue; } const [x, y, ok] = at2(m), H = m.scale.y * unit, W = m.scale.x * unit; if (!ok) { m.visible = u.seen = false; continue; } list.push({ m, u, x, y, w: W * .92, h: H * .74, H, top: !!u.zone, far: m.position.distanceTo(cam.position) * (u.seen ? .8 : 1) + (u.zone ? 0 : 1e5), spots: [[x, y], [x, y - H * .95], [x, y + H * .95]] }); }
+  list.sort((a, b) => a.far - b.far); const out = BB.tidy(list, { view: [-1e4, -1e4, 2e4, 2e4], blocks, dots, slack: 2 });
+  list.forEach((t, i) => { const p = out[i], o = t.m.material; t.u.seen = !!p; if (p) t.m.center.y = .5 + (p[1] - t.y) / t.H; const goal = p ? 1 : 0; if (o.opacity !== goal) { const d = goal - o.opacity; o.opacity = Math.abs(d) < .2 ? goal : o.opacity + Math.sign(d) * .2; again = true; } t.m.visible = o.opacity > .01; });
+}
+let fade = null, lastTick = 0, again = false, drift = null; const tan = () => Math.tan(cam.fov * Math.PI / 360), near2d = d => (host.clientHeight / d / (2 * tan()) / 2) ** .7;
 const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
 function to(goal, ms, done) { const from = { ...st }, t0 = performance.now(); if (matchMedia('(prefers-reduced-motion:reduce)').matches) ms = 1; tween = t => { const p = Math.min(1, Math.max(0, (t - t0) / ms)), q = ease(p); for (const k in goal) st[k] = from[k] + (goal[k] - from[k]) * q; dirty = true; if (goal.rise !== undefined) ren.shadowMap.needsUpdate = true; if (p >= 1) { tween = null; done?.(); } }; }
-function frame(t) { if (!on) return; fade?.(t); if (!on) return; tween?.(t); trip?.(t); if (t - lastTick > (BB.lite ? 60 : 30) && !still()) { lastTick = t; built.tick(t); dirty = true; } if (dirty) { layout(); ren.render(scene, cam); dirty = false; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
+function frame(t) { if (!on) return; fade?.(t); if (!on) return; tween?.(t); trip?.(t); drift?.(t); if (t - lastTick > (BB.lite ? 60 : 30) && !still()) { lastTick = t; built.tick(t); dirty = true; } if (dirty) { again = false; layout(); ren.render(scene, cam); dirty = again; const dt = t - lastT; slow = dt > 30 && dt < 400 ? slow + 1 : Math.max(0, slow - 1); if (slow > 14 && ratio > .8) { ratio = Math.max(.8, ratio * .8); slow = 0; size(); } } lastT = t; requestAnimationFrame(frame); }
 const size = () => { shift = -1; const w = host.clientWidth, h = host.clientHeight; ren.setPixelRatio(ratio); ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dirty = true; };
 const rs = new ResizeObserver(() => on && size()); rs.observe(host);
 const elev = (x, y) => { let b = null, m = 1e9; for (const z of BB.zones) { const [a, c, w, h] = z.box, d = Math.hypot(Math.max(a - x, 0, x - a - w), Math.max(c - y, 0, y - c - h)); if (d < m) { m = d; b = z; } } return up(b.id); };
 
 // ---------- pointer ----------
-const pt = new Map(); let moved = 0, gap = 0, btn = 0; const loc = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+const taps = BB.taps(), swipe = BB.swipe(), pt = new Map(); let moved = 0, gap = 0, btn = 0; const loc = e => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
 const pan = (dx, dy) => { const k = st.d * .0011, c = Math.cos(st.az), s = Math.sin(st.az); st.x -= (dx * c + dy * s) * k; st.z -= (dy * c - dx * s) * k; st.x = Math.max(-1900, Math.min(1900, st.x)); st.z = Math.max(-1300, Math.min(1300, st.z)); dirty = true; };
 const spin = (dx, dy) => { st.az -= dx * .005; st.po = Math.max(.05, Math.min(1.5, st.po - dy * .004)); dirty = true; }, zoom = f => { st.d = Math.max(170, Math.min(6500, st.d * f)); dirty = true; };
 const span = () => { const [a, b] = [...pt.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
-const ray = new T.Raycaster(), pick = p => { ray.setFromCamera(new T.Vector2(p[0] / el.clientWidth * 2 - 1, 1 - p[1] / el.clientHeight * 2), cam); return ray.intersectObjects(marks.children.filter(m => m.visible && m.userData.p)).sort((a, b) => b.object.renderOrder - a.object.renderOrder)[0]?.object.userData; };
+const ray = new T.Raycaster(), pick = p => { ray.setFromCamera(new T.Vector2(p[0] / el.clientWidth * 2 - 1, 1 - p[1] / el.clientHeight * 2), cam); return ray.intersectObjects(marks.children.filter(m => m.visible && m.userData.p && m.userData.seen !== false)).sort((a, b) => b.object.renderOrder - a.object.renderOrder)[0]?.object.userData; };
 el.addEventListener('contextmenu', e => e.preventDefault());
 el.addEventListener('webglcontextlost', e => { e.preventDefault(); on = false; hooks.lost(); });
-el.addEventListener('pointerdown', e => { if (locked) return; tween = null; trip = null; hooks.touch(); if (!pt.size) { moved = 0; btn = e.button || (e.shiftKey ? 2 : 0); } pt.set(e.pointerId, loc(e)); el.setPointerCapture(e.pointerId); if (pt.size === 2) { gap = span(); moved = 99; } });
-el.addEventListener('pointermove', e => { const p = loc(e), o = pt.get(e.pointerId); if (!o) { const u = pick(p); el.style.cursor = u ? 'pointer' : 'grab'; return hooks.tip(u?.e ? [u.e.name, u.e.short] : u?.node ? [G.nodes[u.node].name, 'Click for ways on from here'] : null, p); } const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.hypot(dx, dy); pt.set(e.pointerId, p); if (moved < 5) return; hooks.tip(null); if (pt.size === 2) { const g = span(); zoom(gap / g); gap = g; pan(dx / 2, dy / 2); } else btn ? pan(dx, dy) : spin(dx, dy); });
-const end = e => { if (!pt.delete(e.pointerId) || pt.size || moved > 5 || e.type === 'pointercancel') return; const u = pick(loc(e)); if (u && !u.zone) hooks.open(u.id, u.node); else hooks.away(u?.zone); }; el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-el.addEventListener('wheel', e => { e.preventDefault(); if (locked) return; tween = null; zoom(Math.exp(e.deltaY * (e.deltaMode ? .04 : .0012))); }, { passive: false });
+el.addEventListener('pointerdown', e => { if (locked) return; tween = null; trip = null; drift = null; hooks.unask(); hooks.touch(); if (!pt.size) { moved = 0; swipe.start(); taps.hold(); btn = e.button || (e.shiftKey ? 2 : 0); } pt.set(e.pointerId, loc(e)); el.setPointerCapture(e.pointerId); if (pt.size === 2) { gap = span(); moved = 99; taps.cancel(); } });
+el.addEventListener('pointermove', e => { const p = loc(e), o = pt.get(e.pointerId); if (!o) { const u = pick(p); el.style.cursor = u ? 'pointer' : 'grab'; return hooks.tip(u?.e ? [u.e.name, u.e.short] : u?.node ? [G.nodes[u.node].name, 'Click for ways on from here'] : null, p); } const dx = p[0] - o[0], dy = p[1] - o[1]; moved += Math.hypot(dx, dy); pt.set(e.pointerId, p); swipe.add(...p, e.timeStamp); if (moved < 5) return; taps.cancel(); hooks.tip(null); if (pt.size === 2) { const g = span(); zoom(gap / g); gap = g; pan(dx / 2, dy / 2); swipe.start(); } else btn ? pan(dx, dy) : spin(dx, dy); });
+const end = e => {
+  if (!pt.delete(e.pointerId) || pt.size || e.type === 'pointercancel' || locked) return;
+  if (moved > 5) { let v = swipe.speed(e.timeStamp), last = performance.now(); const push = btn ? pan : spin; if (v) drift = t => { const d = Math.max(0, Math.min(50, t - last)), f = Math.exp(-d / 240); last = t; push(v[0] * d, v[1] * d); v = [v[0] * f, v[1] * f]; if (Math.hypot(...v) < .02) drift = null; }; return; }
+  const p = loc(e), u = pick(p), unit = host.clientHeight / (2 * tan()), near = u?.node ? [] : BB.near(pins.filter(m => m.visible).map(m => { const [x, y, ok] = at2(m); return { id: m.userData.id, x: ok ? x : -1e4, y, r: m.scale.y * unit / 2 }; }), p, e.pointerType !== 'mouse');
+  if (near.length) { taps.cancel(); hooks.choose(near, p); } else if (u && !u.zone) { taps.cancel(); hooks.open(u.id, u.node); }
+  else taps.tap(p, e.timeStamp, () => hooks.away(u?.zone), () => { if (locked) return; const k = st.d * .0011 * .45, c = Math.cos(st.az), s = Math.sin(st.az), dx = p[0] - host.clientWidth / 2, dy = p[1] - (host.clientHeight - hooks.inset()) / 2; to({ d: Math.max(170, st.d * .55), x: Math.max(-1900, Math.min(1900, st.x + (dx * c + dy * s) * k)), z: Math.max(-1300, Math.min(1300, st.z + (dy * c - dx * s) * k)) }, 420); });
+};
+el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+el.addEventListener('wheel', e => { e.preventDefault(); if (locked) return; tween = null; drift = null; hooks.unask(); taps.cancel(); zoom(Math.exp(e.deltaY * (e.deltaMode ? .04 : .0012))); }, { passive: false });
 el.addEventListener('keydown', e => { if (locked) return; const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (m) { e.preventDefault(); e.shiftKey ? spin(m[0] / 2, m[1] / 2) : pan(...m); } else if (e.key === '+' || e.key === '=') zoom(.8); else if (e.key === '-') zoom(1.25); });
 
 // ---------- lantern walk ----------
@@ -187,15 +204,15 @@ return {
     }));
   },
   leave(done) {
-    locked = true; wipe(); only = null; this.layer(null); const k = host.clientHeight / st.d / (2 * tan()), h = host.clientHeight - hooks.inset();
+    locked = true; drift = null; taps.cancel(); wipe(); only = null; this.layer(null); const k = host.clientHeight / st.d / (2 * tan()), h = host.clientHeight - hooks.inset();
     const v = hooks.land({ k, x: host.clientWidth / 2 - (st.x + W / 2) * k, y: h / 2 - (st.z + H / 2) * k });
     st.az = Math.atan2(Math.sin(st.az), Math.cos(st.az)); setTimeout(() => blend(0, 1, 1100, () => { on = locked = false; el.hidden = true; done(v); }), still() ? 60 : 2150);
     to({ az: 0, po: .0001, rise: .002, y: 0, ...spot(v) }, 2600);
   },
-  fly(x, y, k, lift = 0) { if (locked) return; trip = null; to({ ...goal(x, y, k, lift), ...(st.rise < 1 ? { rise: 1 } : {}) }, 1300); },
+  fly(x, y, k, lift = 0) { if (locked) return; trip = drift = null; to({ ...goal(x, y, k, lift), ...(st.rise < 1 ? { rise: 1 } : {}) }, 1300); },
   // Looks at a way between zones from the side, from the first angle that no building or cliff blocks.
   look(e) {
-    if (locked) return; trip = null; const p = course(e), s = e.walk && e.span || [.42, .58], pt3 = f => p[Math.round((s[0] + (s[1] - s[0]) * f) * 60)], m = pt3(.5), a = pt3(.2), b = pt3(.8), turn = Math.atan2(b.x - a.x, b.z - a.z), d = e.walk ? Math.max(380, Math.min(820, a.distanceTo(b) * 1.9)) : 1100;
+    if (locked) return; trip = drift = null; const p = course(e), s = e.walk && e.span || [.42, .58], pt3 = f => p[Math.round((s[0] + (s[1] - s[0]) * f) * 60)], m = pt3(.5), a = pt3(.2), b = pt3(.8), turn = Math.atan2(b.x - a.x, b.z - a.z), d = e.walk ? Math.max(380, Math.min(820, a.distanceTo(b) * 1.9)) : 1100;
     if (!views.has(e.i)) {
       let best = null; const cast = new T.Raycaster();
       for (const po of [1.05, .8, .55]) for (const o of e.way === 'door' || e.way === 'clock' ? [.5, -.5, 2.64, -2.64, .85, -.85] : [1.35, -1.35, .9, -.9, 1.8, -1.8]) { // doors and the clock are faced
@@ -207,7 +224,7 @@ return {
     }
     const w = views.get(e.i), az = st.az + Math.atan2(Math.sin(w.az - st.az), Math.cos(w.az - st.az)); to({ x: m.x, y: m.y, z: m.z, d, az, po: w.po, ...(st.rise < 1 ? { rise: 1 } : {}) }, 1500);
   },
-  home() { if (locked) return; trip = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, wipe, stop() { trip = null; },
+  home() { if (locked) return; trip = drift = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, wipe, stop() { trip = null; },
   sync() { for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
   layer(ids) { only = ids && new Set(ids); for (const k in zones) zones[k].visible = !only || only.has(k); ren.shadowMap.needsUpdate = true; if (on) this.sync(); if (ids && !locked) { const b = ids.map(i => zones[i].userData.z.box), a = Math.min(...b.map(q => q[0])), c = Math.max(...b.map(q => q[0] + q[2])), d = Math.min(...b.map(q => q[1])), e = Math.max(...b.map(q => q[1] + q[3])); to({ x: X((a + c) / 2), z: Z((d + e) / 2), y: ids.reduce((s, i) => s + up(i), 0) / ids.length, d: Math.max(900, Math.max(c - a, (e - d) * 1.4) * 1.45), po: 1.02 }, 1300); } }
 };
