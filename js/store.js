@@ -1,0 +1,42 @@
+// The player's progress: what is defeated, met, lit or collected, and the journey step. Everything that must survive goes
+// through here, so a database only has to be connected in this one file. Saved in the browser as
+//   { v: 1, marks: { "<entry id>": { on, at } }, place: { id, at } }     at = when it was changed, in milliseconds
+// Unticked entries stay as on: false, so that merging with another tab or device does not bring an old tick back.
+// To connect accounts: merge(what the server has) after signing in, then send dump() whenever watch() calls.
+BB.store = (() => {
+  const KEY = 'atlas-progress', found = new Set(), watchers = new Set(), blank = () => ({ v: 1, marks: {}, place: null });
+  let data = blank();
+  const time = t => Number.isFinite(t) && t >= 0 ? Math.min(t, Date.now() + 6e4) : 0;
+  // Never trust what was saved: a damaged or strange record keeps its good parts.
+  const clean = d => { const r = blank(); if (!d || typeof d !== 'object') return r;
+    for (const [id, m] of Object.entries(d.marks && typeof d.marks === 'object' ? d.marks : {})) if (/^[a-z]+-[\w-]{1,80}$/.test(id) && m && typeof m === 'object') r.marks[id] = { on: m.on === true, at: time(m.at) };
+    if (d.place && typeof d.place.id === 'string') r.place = { id: d.place.id, at: time(d.place.at) }; return r; };
+  // The newer change wins. At the same moment, a tick wins over no tick.
+  const join = (a, b) => { const r = { v: 1, marks: { ...a.marks }, place: a.place };
+    for (const [id, m] of Object.entries(b.marks)) { const o = r.marks[id]; if (!o || m.at > o.at || m.at === o.at && m.on) r.marks[id] = m; }
+    if (b.place && (!a.place || b.place.at > a.place.at)) r.place = b.place; return r; };
+  const read = () => { let raw = null; try { raw = localStorage.getItem(KEY); return raw ? clean(JSON.parse(raw)) : null; } catch { try { if (raw) localStorage.setItem(KEY + '-damaged', raw); } catch {} return null; } };
+  const write = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); return true; } catch { return false; } };
+  const fill = () => { found.clear(); for (const [id, m] of Object.entries(data.marks)) if (m.on) found.add(id); };
+  const take = d => { const was = JSON.stringify(data); data = join(data, d); fill(); return JSON.stringify(data) !== was; };
+  const tell = mine => { for (const f of watchers) f(mine); };
+  // Another tab may have saved in the meantime, so its changes are read before writing.
+  const commit = change => { const d = read(); if (d) take(d); change(); fill(); write(); tell(true); };
+  const saved = read();
+  if (saved) data = saved; else { // progress from before this file existed
+    try { const old = JSON.parse(localStorage.getItem('atlas-found')); if (Array.isArray(old)) data = clean({ marks: Object.fromEntries(old.map(id => [id, { on: true, at: 1 }])) }); if (Object.keys(data.marks).length) write(); } catch {}
+  }
+  fill();
+  addEventListener('storage', e => { if (e.key !== KEY) return; const d = read(); if (d && take(d)) tell(false); });
+  // Later than anything known, even when the clock was set back.
+  const now = at => Math.max(Date.now(), (at || 0) + 1);
+  return {
+    found, get place() { return data.place?.id ?? null; },
+    mark(id, on) { commit(() => data.marks[id] = { on: !!on, at: now(data.marks[id]?.at) }); },
+    setPlace(id) { commit(() => data.place = { id, at: now(data.place?.at) }); },
+    dump: () => JSON.parse(JSON.stringify(data)),
+    merge(d) { const changed = take(clean(d)); if (changed) { write(); tell(false); } return changed; },
+    // f(mine) runs after every change; mine is false when it came from another tab or device.
+    watch(f) { watchers.add(f); return () => watchers.delete(f); }
+  };
+})();

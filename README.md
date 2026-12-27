@@ -14,7 +14,8 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Boss panels:** lore, how to reach the fight, phases, tips, health, weaknesses and drops.
 - **174 routes:** paths, shortcuts, lifts, drops, hidden ways, locked ways and warps. Click a line for details.
 - **Follow the journey:** 59 steps from the clinic to all three endings, with autoplay and warnings before you miss something.
-- **Find a route:** directions between any two places, including the keys you need.
+- **Find a route:** point at a lamp to see its photo and the way to it, then click two lamps for directions and the keys you need.
+- **Hunt this boss:** walks the way to a boss from your nearest lit lamp, then the boss rises.
 - **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
 - **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
 
@@ -77,6 +78,7 @@ data/weapons.js     Weapons, firearms, shields and attire
 data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
+js/store.js         Saves progress in the browser, and the one place to connect a database
 js/board.js         Draws the flat map as picture tiles on phones
 js/touch.js         Names that make room, picking pins, double taps and gliding
 js/routes.js        Route graph, route finder and zone heights

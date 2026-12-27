@@ -11,6 +11,9 @@ places/     The painting shown when a place is opened.
 places-web/ Copies the map uses, named by the place's id, such as hemwick.webp or yahargul.webp.
             If you change a file in places/, its copy in places-web/ has to be made again.
 
+lamps/      A photo of each lamp.
+lamps-web/  Copies the map uses, named by the lamp's id, such as lamp-coast.webp, with small ones in lamps-web/small/.
+
 Use your own screenshots or images you have the right to use, named as below. Reload the map to see them.
 
 Fan art belongs to its artist. Ask before saving a piece here, and credit them if you share the map.

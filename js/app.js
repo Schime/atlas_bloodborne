@@ -5,7 +5,7 @@ const zone = Object.fromEntries(BB.zones.map(z => [z.id, z])), items = BB.entrie
 const byId = Object.fromEntries(items.map(e => [e.id, e]));
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const off = new Set(load('atlas-off', [])), found = new Set(load('atlas-found', []));
+const off = new Set(load('atlas-off', [])), found = BB.store.found;
 const svg = $('map'), panel = $('panel'), stage = $('stage'), [W, H] = BB.world;
 const at = e => { const [x, y, w, h] = zone[e.zone].box; return [x + e.x / 100 * w, y + e.y / 100 * h]; };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${BB.kinds[k][2]}" fill="${BB.kinds[k][1]}" fill-rule="evenodd"/></svg>`;
@@ -58,7 +58,7 @@ const world = $('world'), pins = [...document.querySelectorAll('.pin')];
 
 // ---------- view ----------
 // While a finger or an animation moves the map, phones slide the finished picture and redraw it once it rests.
-const over = $('over'); over.innerHTML = `<g id="moving"><g id="flow">${BB.lite ? '' : BB.ways.flow()}</g><g id="trace"></g></g>`;
+const over = $('over'); over.innerHTML = `<g id="moving"><g id="flow">${BB.lite ? '' : BB.ways.flow()}</g><g id="trace"></g><g id="hint"></g></g>`;
 let base = null, rest = 0, lastK = 0;
 const look = () => ({ roads: $('showroads').checked, warps: $('showwarps').checked });
 const board = BB.lite ? BB.board({ stage, before: svg, art: still, look, moved: () => board.paint(view), roads: G.edges.filter(e => e.kind !== 'warp' && !e.rite && (e.inside || e.oneway)).map(e => { const a = G.nodes[e.from], b = G.nodes[e.to], [color, dash] = ROAD[e.kind] || ROAD.path; return { d: e.d, inside: e.inside, color, dash: dash.split(' ').filter(Boolean).map(Number), m: String(e.m).split(',').map(Number), arrow: e.oneway && { a: Math.atan2(b.y - a.y, b.x - a.x) } }; }) }) : null;
@@ -84,7 +84,7 @@ function callBoss(e) {
 function paint() {
   const w = stage.clientWidth, h = stage.clientHeight, k = view.k;
   view.x = Math.max(w * .3 - W * k, Math.min(w * .7, view.x)); view.y = Math.max(h * .3 - H * k, Math.min(h * .7, view.y));
-  $('moving').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`); placeBoss(); board?.paint(view);
+  $('moving').setAttribute('transform', `translate(${view.x} ${view.y}) scale(${k})`); placeBoss(); placeHint(); board?.paint(view);
   if (BB.lite && base) {
     const r = k / base.k, dx = view.x - base.x * r, dy = view.y - base.y * r; clearTimeout(rest);
     if (r > .55 && r < 1.9 && Math.abs(dx) < w * .24 && Math.abs(dy) < h * .24) { svg.style.transform = `translate(${dx + edge[0] * (1 - r)}px,${dy + edge[1] * (1 - r)}px) scale(${r})`; rest = setTimeout(commit, 130); return; }
@@ -101,7 +101,7 @@ function commit() {
 }
 const pinScale = k => Math.min(1.25, Math.max(small() ? .4 : .62, k ** .5)), pinR = p => p.dataset.k === 'boss' ? 17 : byId[p.dataset.id].type === 'npc' ? 13 : 11;
 // Pins on the flat map right now, in screen pixels.
-function pinsNow() { const { x, y, k } = view, s = pinScale(k), out = [], tiny = k < .2; for (const p of pins) { if (p.style.display === 'none' || k < .62 && p.classList.contains('minor') || tiny && /^(lamp|npc)$/.test(p.dataset.k)) continue; out.push({ id: p.dataset.id, x: x + p.dataset.x * k, y: y + p.dataset.y * k, r: pinR(p) * s }); } return out; }
+function pinsNow() { const { x, y, k } = view, s = pinScale(k), out = [], tiny = k < .2; for (const p of pins) { if (pick ? p.dataset.k !== 'lamp' : p.style.display === 'none' || k < .62 && p.classList.contains('minor') || tiny && /^(lamp|npc)$/.test(p.dataset.k)) continue; out.push({ id: p.dataset.id, x: x + p.dataset.x * k, y: y + p.dataset.y * k, r: pinR(p) * s }); } return out; }
 // Names keep a readable size at every zoom. They move aside for each other, the pins and the boss, or wait until there is room.
 const ruler = document.createElement('canvas').getContext('2d'), texts = [...document.querySelectorAll('.zlabel,.sign,.mark')].map(el => ({ el, kind: el.classList[0], z: zone[el.dataset.z], x: +el.dataset.x, y: +el.dataset.y, text: el.textContent, was: '' }));
 const measure = () => { for (const t of texts) { ruler.font = t.kind === 'zlabel' ? "20px 'IM Fell English',Georgia,serif" : "italic 20px 'Alegreya Sans',sans-serif"; t.wide = ruler.measureText(t.text).width / 20; } }; measure();
@@ -139,7 +139,7 @@ let anim = 0;
 let V3 = null; const in3d = () => V3 && V3.on;
 // How much of the map the resting panel covers on a phone. Opening it further does not move the map.
 // Before anything new opens: forget a waiting tap, an open pin list and a panel that is still on its way out.
-const settled = () => { taps.cancel(); unask(); if (landing) plain(); };
+const settled = () => { taps.cancel(); unask(); quarry = null; planned = false; endPick(); $('omen').hidden = true; if ($('trace').classList.contains('blood')) { $('trace').innerHTML = ''; $('trace').classList.remove('blood'); cancelAnimationFrame(walk); V3?.wipe(); } if (landing) plain(); };
 const PEEK = .46, sheetH = () => small() && !panel.classList.contains('home') ? Math.min(panel.offsetHeight, stage.clientHeight * PEEK) : 0;
 function fly(cx, cy, k, ms = 450, lift = 0) {
   if (in3d()) return V3.fly(cx, cy, k, lift);
@@ -165,8 +165,8 @@ function ask(ids, p) {
   which.innerHTML = `<p>Which one?</p>${ids.map(i => `<button data-go="${esc(i)}"${found.has(i) ? ' class="done"' : ''}>${icon(BB.kindOf(byId[i]))}<span>${esc(byId[i].name)}</span></button>`).join('')}`; which.hidden = false; $('tip').hidden = true;
   const w = which.offsetWidth, h = which.offsetHeight, H = stage.clientHeight - sheetH(); which.style.left = Math.max(8, Math.min(p[0] - w / 2, stage.clientWidth - w - 8)) + 'px'; which.style.top = Math.max(8, p[1] + 18 + h > H ? p[1] - h - 18 : p[1] + 18) + 'px';
 }
-which.onclick = e => { const b = e.target.closest('button'); if (b) { unask(); go(b.dataset.go); } };
-const choose = (near, p) => near.length > 1 ? ask(near.map(q => q.id), p) : go(near[0].id);
+which.onclick = e => { const b = e.target.closest('button'); if (b) { unask(); openPin(b.dataset.go); } };
+const choose = (near, p) => near.length > 1 ? ask(near.map(q => q.id), p) : openPin(near[0].id);
 // Double tap or double click: twice as close, around that point.
 function zoomTo(f, x, y) { if (matchMedia('(prefers-reduced-motion:reduce)').matches) return zoomAt(f, x, y); cancelAnimationFrame(anim); const k0 = view.k, k1 = Math.min(4, k0 * f), t0 = performance.now(), tick = t => { const p = Math.min(1, Math.max(0, (t - t0) / 300)), q = 1 - (1 - p) ** 3; zoomAt(k0 * (k1 / k0) ** q / view.k, x, y); if (p < 1) anim = requestAnimationFrame(tick); }; anim = requestAnimationFrame(tick); }
 // After a swipe the map glides on for a moment.
@@ -178,7 +178,7 @@ svg.addEventListener('pointermove', e => {
   const p = local(e), o = pts.get(e.pointerId);
   if (!o) return hover(e, p);
   pts.set(e.pointerId, p);
-  if (pts.size === 1) { moved += Math.hypot(p[0] - o[0], p[1] - o[1]); swipe.add(...p, e.timeStamp); if (moved > 5) { taps.cancel(); view.x += p[0] - o[0]; view.y += p[1] - o[1]; svg.classList.add('drag'); $('tip').hidden = true; paint(); } }
+  if (pts.size === 1) { moved += Math.hypot(p[0] - o[0], p[1] - o[1]); swipe.add(...p, e.timeStamp); if (moved > 5) { taps.cancel(); if (hinted) hint(null); view.x += p[0] - o[0]; view.y += p[1] - o[1]; svg.classList.add('drag'); $('tip').hidden = true; paint(); } }
   else if (pts.size === 2) { const [a, b] = [...pts.values()], g = spread(); zoomAt(g / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = g; swipe.start(); }
 });
 svg.addEventListener('pointerup', e => {
@@ -187,20 +187,21 @@ svg.addEventListener('pointerup', e => {
   const p = local(e), pin = downOn.closest('.pin'), z = downOn.closest('.zone'), ed = downOn.closest('.road,.sign,.seal'), nd = downOn.closest('.node');
   const near = BB.near(pinsNow(), p, e.pointerType !== 'mouse'), exact = nd || ed && !ed.matches('.road');
   if (near.length && (pin || !exact || near[0].d <= near[0].r)) { taps.cancel(); choose(near, p); }
-  else if (pin || nd || ed) { taps.cancel(); if (pin) go(pin.dataset.id); else if (nd) showNode(G.nodes[nd.dataset.node]); else showEdge(G.edges[ed.dataset.edge]); }
-  else taps.tap(p, e.timeStamp, () => { if (called) leaveBoss(); else if (z) go(z.dataset.zone); }, () => zoomTo(2, ...p));
+  else if (pin || nd || ed) { taps.cancel(); if (pin) openPin(pin.dataset.id); else if (nd) openNode(nd.dataset.node); else if (!pick) showEdge(G.edges[ed.dataset.edge]); }
+  else taps.tap(p, e.timeStamp, () => { if (pick) return; if (called) leaveBoss(); else if (z) go(z.dataset.zone); }, () => zoomTo(2, ...p));
 });
 svg.addEventListener('pointercancel', e => { pts.delete(e.pointerId); svg.classList.remove('drag'); });
-svg.addEventListener('pointerleave', () => $('tip').hidden = true);
+svg.addEventListener('pointerleave', e => { $('tip').hidden = true; if (hinted && e.pointerType !== 'touch') hint(null); });
 svg.addEventListener('wheel', e => { e.preventDefault(); unask(); taps.cancel(); cancelAnimationFrame(anim); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? .05 : .0015)), ...local(e)); }, { passive: false });
 function hover(e, p) {
+  if (pick) { const n = BB.near(pinsNow(), p, e.pointerType === 'pen')[0]; if ((n?.id ?? null) !== hinted) hint(n?.id ?? null); if (n) return; }
   const pin = e.target.closest('.pin'), ed = e.target.closest('.road,.seal'), nd = e.target.closest('.node'), t = $('tip'), g = ed && G.edges[ed.dataset.edge]; t.hidden = !(pin || ed || nd); if (t.hidden) return;
-  const d = pin ? byId[pin.dataset.id] : nd ? { name: G.nodes[nd.dataset.node].name, short: 'Click for ways on from here' } : { name: wayName(g), short: `${G.nodes[g.from].name} to ${G.nodes[g.to].name}` }; t.innerHTML = `${esc(d.name)}<small>${esc(d.short)}</small>`;
+  const d = pin ? byId[pin.dataset.id] : nd ? { name: G.nodes[nd.dataset.node].name, short: 'Click for ways on from here' } : { name: wayName(g), short: `${G.nodes[g.from].name} to ${G.nodes[g.to].name}` }; t.innerHTML = `${pin ? lampPhoto(d) : ''}${esc(d.name)}<small>${esc(d.short)}</small>`;
   t.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; t.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px';
 }
 svg.addEventListener('keydown', e => {
   const pin = e.target.closest('.pin'), m = { ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80] }[e.key];
-  if (pin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(pin.dataset.id); }
+  if (pin && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPin(pin.dataset.id); }
   else if (m) { e.preventDefault(); view.x += m[0]; view.y += m[1]; paint(); }
   else if (e.key === '+' || e.key === '=') zoomAt(1.3); else if (e.key === '-') zoomAt(1 / 1.3);
 });
@@ -256,10 +257,18 @@ async function warm() {
   const line = items.filter(e => e.type === 'boss'); if (navigator.connection?.saveData) return;
   const work = async () => { let e; while (e = line.shift()) { await shot(e.id).done; figures.push(await grab(`photos/pins-web/${e.id}.webp`)); } }; for (let i = 0; i < 4; i++) work(); for (const z of BB.zones) placeShot(z.id);
 }
+const tickFor = e => `<label class="check tick"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
+function wireTick(e) { $('tick').onchange = ev => { BB.store.mark(e.id, ev.target.checked); if (e.type === 'boss') slay(e, ev.target.checked); }; $('tick').dataset.id = e.id; if (e.type === 'boss') $('pic').classList.toggle('dead', found.has(e.id)); }
+// Ticks from this tab, another tab or, later, another device.
+BB.store.watch(mine => { apply(); const t = $('tick'); if (mine || !t || t.checked === found.has(t.dataset.id)) return; t.checked = found.has(t.dataset.id); $('pic')?.classList.toggle('dead', t.checked); if (called) ghost.classList.toggle('dead', found.has(called.id)); });
+const lampPhoto = (e, small = true) => e.type === 'lamp' ? `<img alt="" src="photos/lamps-web/${small ? 'small/' : ''}${e.id}.webp" data-next="photos/lamps/${e.id.slice(5)}.png">` : '';
+// A photo that is not there yet falls back to the original file, then steps aside.
+document.addEventListener('error', e => { const m = e.target; if (m.tagName !== 'IMG' || m.dataset.next === undefined) return; const n = m.dataset.next; delete m.dataset.next; if (n) { m.dataset.next = ''; m.src = n; } else m.closest('#lampshot') ? m.closest('#lampshot').remove() : m.remove(); }, true);
 function showEntry(e) {
-  const k = BB.kindOf(e), z = zone[e.zone], tick = `<label class="check tick"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
+  const k = BB.kindOf(e), z = zone[e.zone], tick = tickFor(e);
   let b = `<p style="margin-top:14px">${esc(e.short)}</p>`;
-  if (e.type === 'boss') b = picture(BB.plate(e, z.pal), e.name, e.id) + b;
+  if (e.type === 'lamp') b = `<figure id="lampshot"><img alt="${esc(e.name)}" src="photos/lamps-web/${e.id}.webp" data-next="photos/lamps/${e.id.slice(5)}.png"></figure>` + b;
+  if (e.type === 'boss') b = picture(BB.plate(e, z.pal), e.name, e.id) + `<button class="hunt" data-hunt="${esc(e.id)}"><b>Hunt this boss</b><small>${huntStart(e).lit ? 'Walk there from your nearest lit lamp' : 'Walk there from the closest way in'}</small></button>` + b;
   if (e.type === 'boss') b += facts({ Status: e.optional ? 'Optional' : 'Required', Health: e.hp, 'Blood echoes': e.echoes, 'Weak to': e.weak, Drops: e.drops }) + sec('Lore', para(e.lore)) + sec('Encounter', para(e.encounter)) + sec('Phases', (e.phases || []).map(p => `<p><b>${esc(p.name)}.</b> ${esc(p.text)}</p>`).join('')) + sec('How to win', list(e.tips)) + sec('What it says', speech(e));
   else if (e.type === 'npc') b += facts({ Role: e.role }) + sec('Lore', para(e.lore)) + sec('Where to meet', para(e.encounter)) + sec('Quest steps', list(e.quest, 'ol')) + sec('Rewards', list(e.rewards)) + sec('How it ends', para(e.outcome)) + sec('What they say', speech(e));
   else if (e.type === 'item') b += (e.missable ? '<p class="warn">Can be missed.</p>' : '') + sec('What it does', para(e.effect)) + sec('Description', para(e.desc)) + sec('Where to find it', para(e.where)) + sec('Stats', facts(e.stats || {}));
@@ -267,8 +276,7 @@ function showEntry(e) {
   b += sec('Related', btns((e.related || []).map(i => byId[i]).filter(Boolean))) + `<div class="links" style="margin-top:18px"><button data-to="${esc(G.near(e.zone, ...at(e)).key)}">Route to here</button></div>` + sec('Zone', btns([z]));
   panel.innerHTML = top(icon(k), e.name, `${esc(e.type === 'item' ? e.cat[0].toUpperCase() + e.cat.slice(1) : { boss: 'Boss', npc: 'Character', lamp: 'Lamp' }[e.type])}, ${esc(z.name)}`, z.pal[1], tick) + b;
   if (e.type === 'boss') bossPicture(e.id);
-  $('tick').onchange = ev => { ev.target.checked ? found.add(e.id) : found.delete(e.id); save('atlas-found', [...found]); apply(); if (e.type === 'boss') slay(e, ev.target.checked); };
-  if (e.type === 'boss') $('pic').classList.toggle('dead', found.has(e.id));
+  wireTick(e);
 }
 function showZone(z) {
   const here = items.filter(e => e.zone === z.id), of = t => here.filter(e => e.type === t);
@@ -308,7 +316,7 @@ function route() {
   else if (e) fly(...at(e), Math.max(view.k, 1.25)); else if (z) flyZone(z); else if (whole) pullBack();
   whole = false;
 }
-panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.step) step(+d.step); else if (e.target.closest('#close')) go(''); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
+panel.addEventListener('click', e => { const b = e.target.closest('[data-go]'), d = e.target.closest('button')?.dataset || {}; if (b) go(b.dataset.go); else if (d.edge) showEdge(G.edges[d.edge]); else if (d.node) showNode(G.nodes[d.node]); else if (d.from) openRouter(d.from); else if (d.to) openRouter(null, d.to); else if (d.hunt) hunt(byId[d.hunt]); else if (d.lamp) listLamp(d.lamp, e); else if (d.pick !== undefined) openRouter(); else if (d.step) step(+d.step); else if (e.target.closest('#close')) putAway(); else if (e.target.closest('#grow')) settle(!panel.classList.contains('tall')); });
 
 // ---------- the panel on phones ----------
 // It rests low, and its header can be dragged: up for the full text, down to put it away. A tap on the bar does the same.
@@ -324,7 +332,7 @@ function lift() {
 function slide(p, h) { p.h = Math.max(0, Math.min(p.full, h)); panel.style.transform = `translateY(${p.full - p.h}px)`; }
 function settle(up, p = lift(), gone = false) {
   pull = null; void panel.offsetHeight; panel.style.transition = 'transform .28s cubic-bezier(.2,.8,.3,1)'; slide(p, gone ? 0 : up ? p.full : p.peek); clearTimeout(landing);
-  landing = setTimeout(() => { landing = 0; if (gone) return go(''); const at = panel.scrollTop; panel.classList.toggle('tall', up); plain(); panel.scrollTop = at; $('grow')?.setAttribute('aria-expanded', up); }, 290);
+  landing = setTimeout(() => { landing = 0; if (gone) return putAway(); const at = panel.scrollTop; panel.classList.toggle('tall', up); plain(); panel.scrollTop = at; $('grow')?.setAttribute('aria-expanded', up); }, 290);
 }
 const hold = (y, t) => pull = { y, t, from: null, v: 0, p: null };
 function drag(y, t) {
@@ -380,17 +388,17 @@ $('q').onkeydown = e => {
 };
 $('hits').onclick = e => { const b = e.target.closest('button'); if (b) { $('hits').hidden = true; $('q').blur(); go(b.dataset.id); } };
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.find')) $('hits').hidden = true; });
-document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.activeElement === $('q')) return; if (!which.hidden) unask(); else if (location.hash.length > 1) go(''); });
+document.addEventListener('keydown', e => { if (e.key !== 'Escape' || document.activeElement === $('q')) return; if (!which.hidden) unask(); else if (pick) $('rclose').onclick(); else if (location.hash.length > 1) go(''); });
 // ---------- journey and route finder ----------
-const J = (BB.journey || []).filter(s => G.nodes[G.key(s.zone, s.landmark)]); let ji = Math.min(load('atlas-step', 0), Math.max(0, J.length - 1)), playing = 0, walk = 0;
+const J = (BB.journey || []).filter(s => G.nodes[G.key(s.zone, s.landmark)]); let ji = Math.max(0, BB.store.place ? J.findIndex(s => s.id === BB.store.place) : Math.min(load('atlas-step', 0), J.length - 1)), playing = 0, walk = 0;
 const trace = $('trace'), LANTERN = '<g id="lantern"><circle r="26" fill="#ffd27a" opacity=".25"/><circle r="11" fill="#1a120a" stroke="#ffd27a" stroke-width="3"/><path d="M0-6q5 5 0 11q-5-6 0-11z" fill="#ffd27a"/></g>';
 const hop = (a, b) => ({ fwd: true, warp: true, e: { a, b, d: `M${a.x} ${a.y}Q${(a.x + b.x) / 2} ${Math.min(a.y, b.y) - 160} ${b.x} ${b.y}` } });
-function drawTrace(legs) { trace.innerHTML = legs.map(l => `<path d="${l.fwd ? l.e.d : l.e.rd}" class="leg ${l.warp || l.e.kind === 'warp' ? 'hop' : ''}"/>`).join('') + LANTERN; }
+function drawTrace(legs, blood) { trace.classList.toggle('blood', !!blood); trace.innerHTML = legs.map(l => `<path d="${l.fwd ? l.e.d : l.e.rd}" class="leg ${l.warp || l.e.kind === 'warp' ? 'hop' : ''}"/>`).join('') + LANTERN; }
 function lantern(x, y) { $('lantern')?.setAttribute('transform', `translate(${x} ${y}) scale(${Math.min(2.4, .9 / view.k ** .7)})`); }
 // Moves the lantern along a route, the camera with it, then calls done.
-function travel(legs, end, k, done) {
-  cancelAnimationFrame(walk); cancelAnimationFrame(anim); drawTrace(legs); if (in3d()) return V3.travel(legs, end, done);
-  const ps = [...trace.querySelectorAll('.leg')], len = ps.map(p => p.getTotalLength()), sum = len.reduce((a, b) => a + b, 0), from = { ...view }, t0 = performance.now(), ms = Math.min(5200, 700 + sum * 3.2);
+function travel(legs, end, k, done, blood) {
+  cancelAnimationFrame(walk); cancelAnimationFrame(anim); drawTrace(legs, blood); if (in3d()) return V3.travel(legs, end, done, blood);
+  const ps = [...trace.querySelectorAll('.leg')], len = ps.map(p => p.getTotalLength()), sum = len.reduce((a, b) => a + b, 0), from = { ...view }, t0 = performance.now(), ms = blood ? Math.max(2800, Math.min(6500, 1500 + sum * 3.5)) : Math.min(5200, 700 + sum * 3.2);
   const cw = stage.clientWidth / 2, sheet = sheetH(), ch = (stage.clientHeight - sheet) / 2 + 40, fx = (cw - from.x) / from.k, fy = (ch - from.y) / from.k;
   const place = p => { let d = p * sum, i = 0; while (i < ps.length - 1 && d > len[i]) d -= len[i++]; const q = ps.length ? ps[i].getPointAtLength(d) : end; const b = Math.min(1, p * 4), cx = fx + (q.x - fx) * b, cy = fy + (q.y - fy) * b; view.k = from.k + (k - from.k) * b; view.x = cw - cx * view.k; view.y = ch - cy * view.k; paint(); lantern(q.x, q.y); };
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) { place(1); return done?.(); }
@@ -401,7 +409,7 @@ const nextOf = (i, d) => { do i += d; while (J[i] && $('gopt').checked && J[i].o
 function step(i, auto) {
   if (!J[i]) return; settled(); if (!auto) stop(); callBoss(null);
   const s = J[i], n = G.nodes[G.key(s.zone, s.landmark)], was = J[ji], legs = i === ji || !was ? [] : G.find(G.key(was.zone, was.landmark), n.key);
-  ji = i; save('atlas-step', i); panel.classList.remove('home');
+  ji = i; BB.store.setPlace(s.id); panel.classList.remove('home');
   $('gtitle').textContent = `${s.phase}, step ${i + 1} of ${J.length}: ${s.title}`; $('gbar').firstChild.style.width = (i + 1) / J.length * 100 + '%';
   $('gprev').disabled = nextOf(i, -1) < 0; $('gnext').disabled = nextOf(i, 1) < 0;
   const up = J.map((q, m) => [q, m]).filter(([, m]) => m > i).slice(0, 6);
@@ -414,24 +422,89 @@ function mode(m) {
   stop(); cancelAnimationFrame(walk); trace.innerHTML = ''; V3?.wipe(); $('guide').hidden = m !== 'j'; $('router').hidden = m !== 'r';
   $('bjourney').setAttribute('aria-pressed', m === 'j'); $('broute').setAttribute('aria-pressed', m === 'r'); namesSoon();
 }
-$('bjourney').onclick = () => { if (!$('guide').hidden) return mode(''); mode('j'); step(ji); };
+$('bjourney').onclick = () => { if (!$('guide').hidden) return mode(''); mode('j'); const kept = J.findIndex(s => s.id === BB.store.place); if (kept >= 0) ji = kept; step(ji); };
 $('gclose').onclick = () => mode(''); $('gprev').onclick = () => step(nextOf(ji, -1)); $('gnext').onclick = () => step(nextOf(ji, 1));
 $('gopt').onchange = () => { $('gprev').disabled = nextOf(ji, -1) < 0; $('gnext').disabled = nextOf(ji, 1) < 0; };
 $('gplay').onclick = () => { if (playing) return stop(); $('gplay').textContent = 'Pause'; playing = 1; const m = nextOf(ji, 1); step(m < 0 ? 0 : m, true); };
 const opts = BB.zones.map(z => `<optgroup label="${esc(z.name)}">${Object.keys(z.landmarks).map(l => `<option value="${esc(G.key(z.id, l))}">${esc(l)}</option>`).join('')}</optgroup>`).join('');
-$('rfrom').innerHTML = $('rto').innerHTML = opts; $('rfrom').value = G.key('central-yharnam', 'Central Yharnam lamp'); $('rto').value = G.key('byrgenwerth', 'Moonside Lake');
-function openRouter(a, b) { mode('r'); if (a) $('rfrom').value = a; if (b) $('rto').value = b; plan(); }
+$('rfrom').innerHTML = $('rto').innerHTML = opts; $('rfrom').value = $('rto').value = '';
+// ---------- picking lamps ----------
+// The route finder asks for a start and an end. Pointing at a lamp, in the list or on the map, with a mouse or a hovering pen,
+// shows its photo, where it is and the way to it. A finger cannot hover, so in the list the first tap shows and the second picks.
+let planned = false, pick = null, hinted = null, touched = false, quarry = null; const LAMPS = items.filter(e => e.type === 'lamp'), lampNode = e => G.near(e.zone, ...at(e)), lampAt = Object.fromEntries(LAMPS.map(e => [lampNode(e).key, e])), spot = n => lampAt[n.key]?.name ?? n.name;
+addEventListener('pointerdown', e => touched = e.pointerType === 'touch', true);
+const picking = () => { for (const m of [svg, over]) m.classList.toggle('picking', !!pick); };
+function endPick() { if (!pick && !hinted) return; pick = null; hint(null); picking(); apply(); }
+function startPick(w) {
+  const focused = panel.contains(document.activeElement); settled(); callBoss(null); sel = null; pick = w; trace.innerHTML = ''; V3?.wipe(); picking(); apply(); const from = G.nodes[$('rfrom').value], pen = matchMedia('(hover:none) and (pointer:coarse)').matches; panel.classList.remove('home');
+  panel.innerHTML = top('', w === 'from' ? 'Where do you start?' : 'Where to?', w === 'from' ? (pen ? 'Tap a lamp on the map, or tap one here twice' : 'Point at a lamp to see it, click to choose it') : `From ${esc(spot(from))}`, '#4a3a1c') + BB.zones.map(z => { const a = LAMPS.filter(e => e.zone === z.id && !(w === 'to' && lampNode(e) === from)); return a.length ? `<h3>${esc(z.name)}</h3><div class="lamps">${a.map(e => `<button data-lamp="${esc(e.id)}"><span class="shot">${icon('lamp')}${lampPhoto(e).replace('<img', '<img loading="lazy"')}</span><span>${esc(e.name)}${found.has(e.id) ? '<small>Lit</small>' : ''}</span></button>`).join('')}</div>` : ''; }).join('') + '<p class="fine">Any other place can be chosen in the boxes above the map.</p>';
+  panel.scrollTop = 0; if (focused) { const h = panel.querySelector('h2'); h.tabIndex = -1; h.focus({ preventScroll: true }); } hint(null); if (w === 'from' || small()) overview();
+}
+// The whole map, in the part the panel leaves free.
+function overview() { if (in3d()) { press(0); return V3.home(); } const h = stage.clientHeight - sheetH(), bar = $('router').offsetTop + $('router').offsetHeight; const top = small() ? bar : 0, k = Math.min(stage.clientWidth / (W + 40), (h - top) / (H + 60)); fly(W / 2, H / 2 - top / 2 / k, k, 600); }
+function choosePlace(key) { if (pick === 'to') { if (key === $('rfrom').value) return; $('rto').value = key; plan(); } else { if (!pick) $('rto').value = ''; $('rfrom').value = key; plan(); } }
+// While the route finder is open, lamps on the map are for choosing.
+const putAway = () => pick ? $('rclose').onclick() : go('');
+const openPin = id => (pick || planned) && !$('router').hidden && byId[id].type === 'lamp' ? choosePlace(lampNode(byId[id]).key) : go(id), openNode = key => pick ? choosePlace(key) : showNode(G.nodes[key]);
+function listLamp(id, e) { if (touched && e.detail && hinted !== id) return hint(id, true); choosePlace(lampNode(byId[id]).key); }
+panel.addEventListener('pointerover', e => { if (!pick || e.pointerType === 'touch') return; const b = e.target.closest('[data-lamp]'); if ((b?.dataset.lamp ?? null) !== hinted) hint(b?.dataset.lamp ?? null, true); });
+panel.addEventListener('pointerleave', e => { if (pick && e.pointerType !== 'touch') hint(null); });
+panel.addEventListener('focusin', e => { const b = pick && e.target.closest('[data-lamp]'); if (b && b.matches(':focus-visible')) hint(b.dataset.lamp, true); });
+// Shows one lamp: a pulsing ring, its photo and, once the start is known, the way to it. move: bring it into view first.
+function hint(id, move) {
+  hinted = id; const g = $('hint'), t = $('tip'), e = byId[id]; panel.querySelectorAll('[data-lamp]').forEach(b => b.classList.toggle('on', b.dataset.lamp === id));
+  const from = pick === 'to' ? G.nodes[$('rfrom').value] : null, ring = (x, y, c) => `<g class="ring ${c}" data-x="${x}" data-y="${y}"><circle r="15"/><circle r="15" class="wave"/></g>`;
+  if (!e) { g.innerHTML = from ? ring(from.x, from.y, 'start') : ''; t.hidden = true; t.classList.remove('lampcard'); placeHint(); V3?.sync(); return; }
+  const n = lampNode(e), legs = from && G.find(from.key, n.key), [x, y] = at(e);
+  g.innerHTML = (legs || []).map(l => `<path class="ghost" d="${l.fwd ? l.e.d : l.e.rd}"/>`).join('') + (from ? ring(from.x, from.y, 'start') : '') + ring(x, y, '');
+  t.innerHTML = `${lampPhoto(e, false)}<b>${esc(e.name)}</b><small>${esc(zone[e.zone].name)}${from ? legs === null ? '. No way on foot from there.' : `. ${legs.length} ${legs.length === 1 ? 'stretch' : 'stretches'} from ${esc(spot(from))}.` : ''}</small>${touched && move ? '<small>Tap again to choose it</small>' : ''}`; t.hidden = false; t.classList.add('lampcard'); placeHint();
+  if (in3d()) { V3.sync(); if (move) V3.fly(x, y, .5); return; }
+  if (!move) return; const px = view.x + x * view.k, py = view.y + y * view.k, bottom = stage.clientHeight - sheetH(), bar = $('router').offsetTop + $('router').offsetHeight;
+  if (small() || px < 40 || px > stage.clientWidth - 40 || py < bar + 30 || py > bottom - 30) { const k = Math.max(view.k, small() ? .45 : .3); fly(x, y - (small() ? bar / 2 + 28 : 0) / k, k, 350); }
+}
+function placeHint() {
+  for (const r of $('hint').querySelectorAll('.ring')) r.setAttribute('transform', `translate(${r.dataset.x} ${r.dataset.y}) scale(${Math.max(.7, pinScale(view.k)) / view.k})`);
+  const t = $('tip'); if (!hinted || t.hidden) return; const w = t.offsetWidth, h = t.offsetHeight, H = stage.clientHeight - sheetH(), bar = $('router').offsetTop + $('router').offsetHeight + 6, [a, b] = at(byId[hinted]);
+  let x = stage.clientWidth / 2, y = bar + h + 20; if (!in3d()) { x = view.x + a * view.k; y = view.y + b * view.k; }
+  // Beside the lamp, on the side away from where the route comes from.
+  const from = pick === 'to' && !in3d() && G.nodes[$('rfrom').value]; if (from && !small()) { const right = from.x < a ? x + 26 + w < stage.clientWidth : x - 26 - w < 6; t.style.left = Math.max(6, right ? x + 26 : x - 26 - w) + 'px'; t.style.top = Math.max(bar, Math.min(y - h / 2, H - h - 6)) + 'px'; return; }
+  t.style.left = Math.max(6, Math.min(x - w / 2, stage.clientWidth - w - 6)) + 'px'; t.style.top = (y - h - 22 > bar || y + 22 + h > H ? Math.max(bar, y - h - 22) : y + 22) + 'px';
+}
+function openRouter(a, b) { mode('r'); $('rfrom').value = a || ''; $('rto').value = b || ''; plan(); }
+
+// ---------- the hunt ----------
+// The lamp the game gives for each boss. It is used until the player has lit lamps of their own.
+const WAYIN = { 'cleric-beast': 'central-yharnam', 'father-gascoigne': 'central-yharnam', 'blood-starved-beast': 'old-yharnam', 'vicar-amelia': 'cathedral-ward', 'witch-of-hemwick': 'hemwick-charnel-lane', 'darkbeast-paarl': 'hypogean-gaol', 'shadow-of-yharnam': 'forbidden-woods', 'rom-the-vacuous-spider': 'byrgenwerth', 'the-one-reborn': 'yahargul-chapel', 'martyr-logarius': 'forsaken-castle-cainhurst', 'celestial-emissary': 'upper-cathedral-ward', 'ebrietas-daughter-of-the-cosmos': 'lumenflower-gardens', amygdala: 'nightmare-frontier', 'micolash-host-of-the-nightmare': 'mergos-loft-base', 'mergos-wet-nurse': 'mergos-loft-middle', 'ludwig-the-holy-blade': 'nightmare-church', 'laurence-the-first-vicar': 'nightmare-church', 'living-failures': 'research-hall', 'lady-maria-of-the-astral-clocktower': 'lumenwood-garden', 'orphan-of-kos': 'lighthouse-hut' };
+function huntStart(e) {
+  const goal = lampNode(e), way = n => { const legs = G.find(n.key, goal.key); return legs && { n, legs, cost: legs.reduce((s, l) => s + l.e.cost, 0) }; }, own = byId['lamp-' + WAYIN[e.id.slice(5)]];
+  // Bosses in the Dream and the labyrinth are reached from the headstones, not from a lamp.
+  if (!own) return { ...way(G.nodes['hunters-dream/Headstones']), lit: false };
+  const lit = LAMPS.filter(l => found.has(l.id) && lampNode(l) !== goal).map(l => way(lampNode(l))).filter(Boolean).sort((a, b) => a.cost - b.cost)[0];
+  return lit ? { ...lit, lit: true } : { ...way(lampNode(own)), lit: false };
+}
+function rise() { const e = quarry; quarry = null; if (e) callBoss(e); return e; }
+function hunt(e) {
+  const { n, legs, lit } = huntStart(e), lamp = lampAt[n.key], z = zone[e.zone], needs = [...new Set(legs.map(l => l.e.needs).filter(Boolean))]; mode(''); callBoss(null); sel = e.id; apply(); panel.classList.remove('home');
+  panel.innerHTML = top(icon('boss'), e.name, `The hunt, ${esc(z.name)}`, '#5a1712', tickFor(e)) + picture(BB.plate(e, z.pal), e.name, e.id)
+    + sec('Set out from', `<div class="lamps"><button data-go="${esc(lamp?.id || n.zone.id)}"><span class="shot">${icon('lamp')}${lamp ? lampPhoto(lamp) : ''}</span><span>${esc(spot(n))}<small>${lit ? 'Your nearest lit lamp' : lamp ? 'The closest way in. Tick lamps as Lit to start from your own.' : esc(n.zone.name)}</small></span></button></div>`)
+    + facts({ 'You need': needs, 'Weak to': e.weak, Health: e.hp }) + sec('The way', steps(legs)) + sec('How to win', list((e.tips || []).slice(0, 3))) + `<div class="links" style="margin-top:18px"><button data-hunt="${esc(e.id)}">Walk it again</button><button data-go="${esc(e.id)}">All about ${esc(e.name)}</button></div>`;
+  bossPicture(e.id); wireTick(e); panel.scrollTop = 0; quarry = e;
+  const o = $('omen'); o.innerHTML = `<span>The hunt is on</span><b>${esc(e.name)}</b>`; o.hidden = true; void o.offsetWidth; o.hidden = false;
+  travel(legs, lampNode(e), 1.25, () => { if (quarry === e) { rise(); aimBoss(e); } }, true);
+}
+$('omen').addEventListener('animationend', e => { if (e.target === $('omen')) $('omen').hidden = true; });
+const steps = legs => `<ol>${legs.map(l => { const n = G.nodes[l.to]; return `<li><b>${esc(spot(n))}</b>${l.e.inside ? '' : `, ${esc(n.zone.name)}`} <small>${LABEL[l.e.kind]}. ${esc(l.e.note)}</small></li>`; }).join('')}</ol>`;
 function plan() {
   settled();
-  const a = G.nodes[$('rfrom').value], b = G.nodes[$('rto').value], legs = G.find(a.key, b.key); callBoss(null); panel.classList.remove('home');
+  const a = G.nodes[$('rfrom').value], b = G.nodes[$('rto').value]; if (!a || !b) return startPick(a ? 'to' : 'from'); planned = true; const legs = G.find(a.key, b.key); callBoss(null); panel.classList.remove('home');
   const needs = [...new Set((legs || []).map(l => l.e.needs).filter(Boolean))];
-  panel.innerHTML = top('', `To ${b.name}`, `From ${esc(a.name)}, ${esc(a.zone.name)}`, b.zone.pal[1]) + (legs === null ? '<p style="margin-top:14px">There is no way on foot in this direction. Return to the Dream and warp to a lamp.</p>' : !legs.length ? '<p style="margin-top:14px">You are already there.</p>' : sec('You will need', list(needs)) + sec('Directions', `<ol>${legs.map(l => { const n = G.nodes[l.to]; return `<li><b>${esc(n.name)}</b>${l.e.inside ? '' : `, ${esc(n.zone.name)}`} <small>${LABEL[l.e.kind]}. ${esc(l.e.note)}</small></li>`; }).join('')}</ol>`));
+  panel.innerHTML = top('', `To ${spot(b)}`, `From ${esc(spot(a))}, ${esc(a.zone.name)}`, b.zone.pal[1]) + '<div class="links" style="margin-top:14px"><button data-pick>Choose other lamps</button></div>' + (legs === null ? '<p style="margin-top:14px">There is no way on foot in this direction. Return to the Dream and warp to a lamp.</p>' : !legs.length ? '<p style="margin-top:14px">You are already there.</p>' : sec('You will need', list(needs)) + sec('Directions', steps(legs)));
   panel.scrollTop = 0; if (legs) travel(legs, b, legs.length > 6 ? .8 : 1.1);
 }
-$('broute').onclick = () => $('router').hidden ? openRouter() : mode(''); $('rclose').onclick = () => mode(''); $('rfrom').onchange = $('rto').onchange = plan; $('router').onsubmit = e => e.preventDefault();
+$('broute').onclick = () => $('router').hidden ? openRouter() : $('rclose').onclick(); $('rclose').onclick = () => { const was = pick; mode(''); if (was) go(''); }; $('rfrom').onchange = $('rto').onchange = plan; $('router').onsubmit = e => e.preventDefault();
 $('rswap').onclick = () => { const v = $('rfrom').value; $('rfrom').value = $('rto').value; $('rto').value = v; plan(); };
 $('showroads').checked = load('atlas-roads', true); const roads = () => { for (const m of [svg, over]) { m.classList.toggle('noroads', !$('showroads').checked); m.classList.toggle('nowarps', !$('showwarps').checked); } namesSoon(); V3?.sync(); }; $('showwarps').checked = load('atlas-warps', true); $('showwarps').onchange = e => { save('atlas-warps', e.target.checked); roads(); board?.paint(view); }; $('showroads').onchange = e => { save('atlas-roads', e.target.checked); roads(); board?.load(); }; roads(); board?.load();
-svg.addEventListener('pointerdown', () => { cancelAnimationFrame(walk); if (playing) stop(); }); svg.addEventListener('wheel', () => cancelAnimationFrame(walk), { passive: true });
+svg.addEventListener('pointerdown', () => { cancelAnimationFrame(walk); rise(); if (playing) stop(); }); svg.addEventListener('wheel', () => { cancelAnimationFrame(walk); rise(); }, { passive: true });
 // ---------- layered 3D view ----------
 const LAYERS = [['Everything', null], ['The Dream', ['hunters-dream']], ['Nightmares', ['nightmare-mensis', 'lecture-building', 'nightmare-frontier']], ['The Old Hunters', ['hunters-nightmare', 'research-hall', 'fishing-hamlet']], ['Church heights', ['cainhurst', 'upper-cathedral', 'healing-church-workshop']], ['City', ['cathedral-ward', 'hemwick', 'central-yharnam', 'yahargul']], ['Woods and valley', ['forbidden-woods', 'byrgenwerth', 'old-yharnam']], ['Labyrinth', ['chalice-dungeons']]];
 $('layers').innerHTML = LAYERS.map((l, i) => `<button data-l="${i}" aria-pressed="${!i}">${l[0]}</button>`).join('');
@@ -448,14 +521,16 @@ function land(v) {
   v.k = Math.max(min(), Math.min(4, v.k)); view = v; base = null; fade2d(0.001); paint(); return { ...view };
 }
 $('b3d').onclick = async () => {
-  if (busy) return; taps.cancel(); busy = true; stop(); cancelAnimationFrame(anim); cancelAnimationFrame(walk);
+  if (busy) return; taps.cancel(); rise(); busy = true; stop(); cancelAnimationFrame(anim); cancelAnimationFrame(walk);
   if (in3d()) { $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); return V3.leave(v => { view = v; fade2d(1); ghost.style.visibility = ''; paint(); busy = false; }); }
-  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.ways3d) await script('js/ways3d.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? showNode(G.nodes[node]) : go(id), touch: () => { if (playing) stop(); }, fade: fade2d, land, away: zid => { if (called) leaveBoss(); else if (zid) go(zid); }, choose, unask, state: i => { const p = seen(i); return { off: p.style.display === 'none', found: found.has(i) }; }, sel: () => sel, stand: (x, y, near, seen) => { if (!shown || !in3d()) return; ghost.style.visibility = seen ? '' : 'hidden'; standBoss(x, y, near); }, inset: sheetH, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, lost: () => { V3 = null; busy = false; $('gl')?.remove(); fade2d(1); ghost.style.visibility = ''; $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); fit(); $('raise').textContent = 'This device ran out of graphics memory, so the map went back to 2D.'; $('raise').hidden = false; setTimeout(() => $('raise').hidden = true, 5000); }, tip: (t, p) => { const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
+  if (!V3) { $('raise').hidden = false; await new Promise(r => setTimeout(r, 60)); try { if (!window.THREE) await script('vendor/three.min.js'); if (!BB.ways3d) await script('js/ways3d.js'); if (!BB.make3d) await script('js/world3d.js'); await document.fonts?.ready; V3 = BB.make3d(stage, { open: (id, node) => node ? openNode(node) : openPin(id), picking: () => !!pick, touch: () => { rise(); if (playing) stop(); }, fade: fade2d, land, away: zid => { if (pick) return; if (called) leaveBoss(); else if (zid) go(zid); }, choose, unask, state: i => { const p = seen(i); return { off: pick ? p.dataset.k !== 'lamp' : p.style.display === 'none', found: found.has(i) }; }, sel: () => hinted || sel, stand: (x, y, near, seen) => { if (!shown || !in3d()) return; ghost.style.visibility = seen ? '' : 'hidden'; standBoss(x, y, near); }, inset: sheetH, warps: () => $('showwarps').checked, roads: () => $('showroads').checked, lost: () => { V3 = null; busy = false; $('gl')?.remove(); fade2d(1); ghost.style.visibility = ''; $('layers').hidden = true; $('b3d').setAttribute('aria-pressed', false); fit(); $('raise').textContent = 'This device ran out of graphics memory, so the map went back to 2D.'; $('raise').hidden = false; setTimeout(() => $('raise').hidden = true, 5000); }, tip: (t, p, id) => { if (pick) { const l = id && byId[id].type === 'lamp' ? id : null; if (l !== hinted) hint(l); if (l || !t) return; } const b = $('tip'); b.hidden = !t; if (!t) return; b.innerHTML = `${id ? lampPhoto(byId[id]) : ''}${esc(t[0])}<small>${esc(t[1])}</small>`; b.style.left = Math.max(4, Math.min(p[0] + 16, stage.clientWidth - 270)) + 'px'; b.style.top = Math.min(p[1] + 16, stage.clientHeight - 90) + 'px'; } }); } catch (x) { console.error(x); $('raise').textContent = 'The 3D view could not start. It needs WebGL, which this browser may have turned off.'; setTimeout(() => $('raise').hidden = true, 6000); V3 = null; document.getElementById('gl')?.remove(); busy = false; return; } $('raise').hidden = true; }
   $('b3d').setAttribute('aria-pressed', true); $('layers').hidden = false; press(0); V3.layer(null); const first = called; V3.enter(view, first && [...at(first), bossZoom(), tall()], () => { busy = false; if (called && called !== first) aimBoss(called); });
 };
-let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (!size) { size = s; return; } sizeUp(); if (s === size) { if (board) { base = null; paint(); } return; } if (s !== size) { const was = size; size = s; base = null; unask(); const z = zone[location.hash.slice(1)];
+let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth; if (!size) { size = s; return; } sizeUp(); if (s === size) { if (board) { base = null; paint(); } return; } if (s !== size) { const was = size; size = s; base = null; unask(); rise(); const z = zone[location.hash.slice(1)];
   // Turning a phone keeps what is chosen in the middle.
   if (in3d()) return; if (sel || z) { view.x += (s - was) / 2; paint(); if (called) aimBoss(called); else if (sel) fly(...at(byId[sel]), view.k); else flyZone(z); } else fit(); } }); ro.observe(stage);
+// A reload shows the whole map again. Links to a boss or a place still open it.
+if (performance.getEntriesByType?.('navigation')[0]?.type === 'reload' && location.hash) try { history.replaceState(null, '', location.pathname + location.search); } catch { location.hash = ''; }
 fit(); if (small() && !location.hash.slice(1)) { const k = Math.max(view.k, .3); view = { k, x: stage.clientWidth / 2 - 900 * k, y: stage.clientHeight / 2 - 930 * k }; paint(); }
 route(); addEventListener('hashchange', route); warm();
 // Start loading as soon as a boss is pressed or pointed at, in case it is not ready yet.
