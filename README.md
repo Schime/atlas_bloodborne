@@ -16,7 +16,7 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Follow the journey:** 59 steps from the clinic to all three endings, with autoplay and warnings before you miss something.
 - **Find a route:** point at a lamp to see its photo and the way to it, then click two lamps for directions and the keys you need.
 - **Hunt this boss:** walks the way to a boss from your nearest lit lamp, then the boss rises.
-- **The night:** an Insight slider. The moon reddens as it rises, and from 40 the lesser Amygdalas show themselves on the buildings.
+- **The night:** an Insight slider. The moon reddens as it rises, and from 40 the lesser Amygdalas show themselves on the buildings. The map says why when they appear, and when you click one.
 - **Fog of the hunt:** mist covers the places, parts around whatever you find and leaves a place for good once it is complete. It is off until you switch it on.
 - **Progress in each zone:** click a zone for its percentage, a checklist you can tick, and what to do next. It tells you what to do before the chance is gone, what has to wait and for what, and where to go first when a zone is still closed.
 - **Points of no return:** bosses and items warn you about everything they end. After a tick, a notice says what has opened up and what is lost.
@@ -24,6 +24,11 @@ An unofficial, interactive fan guide to *Bloodborne* and *The Old Hunters*. Expl
 - **Hunter's card:** a picture of your progress to save or share. It is drawn on your device.
 - **3D layers:** the flat map rises into stacked districts, with pins, routes and the journey still working.
 - **Search, filters and progress:** tick off what you have found. Progress is saved in your browser only.
+- **Spoiler shield:** hides places, bosses and names you have not reached. A question on the first visit sets it, and the menu changes it.
+- **Where am I?** Tick the bosses you have beaten and the map fills in everything that must have come before.
+- **Sweep this zone:** one walk past everything you can do in a zone right now.
+- **Speedrun path:** the shortest way to an ending without glitches, step by step. It only shows while the spoiler shield is off.
+- **Save, load and reset:** keep your progress in a file or move it to another device. A reset keeps a copy, so you can bring it back.
 
 ## Run it
 
@@ -85,8 +90,10 @@ data/items.js       Keys, runes, tools, materials and consumables
 data/trails.js      Paths inside zones and gates between them
 data/journey.js     The guided journey
 data/watcher.js     The small Amygdala picture
+data/run.js         The speedrun path
 data/when.js        What each entry needs first, and what ends its chance
 js/store.js         Saves progress in the browser, and the one place to connect a database
+js/shield.js        The spoiler shield: what is hidden, and names inside texts
 js/zones.js         Works out what can be done now, later or no longer in each zone
 js/board.js         Draws the flat map as picture tiles on phones
 js/touch.js         Names that make room, picking pins, double taps and gliding

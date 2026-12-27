@@ -26,6 +26,8 @@ BB.tracker = found => {
     towards(id) { const path = []; for (let i = id; i && state[i].is === 'later' && path.length < 40; i = state[i].why) path.push(state[i].why); return { id: path.at(-1), steps: path.length }; },
     // Everything that can still be had, but not after this.
     loses(id) { if (found.has(id)) return []; const was = state, t = BB.tracker(new Set([...found, id])); return BB.entries.filter(e => e.id !== id && was[e.id].is !== 'found' && was[e.id].is !== 'lost' && t.of(e.id).is === 'lost'); },
+    // Everything ticked, and everything that must have come before it.
+    must: () => [...done],
     // Not ticked, although something ticked could not have been done without it.
     behind: z => inZone(z).filter(e => done.has(e.id) && !found.has(e.id)),
     snapshot: () => Object.fromEntries(Object.entries(state).map(([k, s]) => [k, s.is]))

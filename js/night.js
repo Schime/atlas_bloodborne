@@ -7,12 +7,12 @@ const LEVELS = [
   [1, 'The Doll wakes in the Dream, and you can level up.'],
   [15, "Church servants in Cathedral Ward gain fire and frenzy. Mad Ones haunt Hemwick."],
   [30, 'You can hear the Winter Lanterns singing from afar.'],
-  [40, 'Lesser Amygdalas show themselves on the buildings.'],
+  [40, 'In the game, lesser Amygdalas now show themselves on the buildings.'],
   [50, 'The music of the Dream changes.'],
   [60, 'Somewhere, a baby is crying.']
 ];
 // Where the lesser Amygdalas cling: x, y of their feet on the map, width, mirrored, and height above the zone in 3D.
-const WATCHERS = [['cathedral-ward', 826, 962, 118, 0, 96], ['cathedral-ward', 812, 815, 104, 1, 100], ['yahargul', 392, 1530, 112, 1, 70], ['yahargul', 232, 1558, 100, 0, 70]];
+const EYES = 40, WATCHERS = [['cathedral-ward', 826, 962, 118, 0, 96], ['cathedral-ward', 812, 815, 104, 1, 100], ['yahargul', 392, 1530, 112, 1, 70], ['yahargul', 232, 1558, 100, 0, 70]];
 const mix = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const sheet = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
@@ -29,9 +29,9 @@ function clouds() {
   g.putImageData(d, 0, 0); return cloud = c;
 }
 
-BB.night = ({ svg, over, host, items, at, found, whole, changed }) => {
+BB.night = ({ svg, over, host, items, at, found, whole, hid = () => false, changed }) => {
   const veil = svg.querySelector('#veil'); let level = 0, fogOn = false, fog = null, mark = '', view = null, box = null, moon = null, flatTint = null;
-  veil.innerHTML = `<g id="fogs"></g><rect id="tint" x="-3000" y="-3000" width="9000" height="8000" fill="#4a0418" opacity="0"/><g id="watchers">${WATCHERS.map(([, x, y, w, m]) => `<image href="${BB.watcher}" width="${w}" height="${w * .774}" transform="translate(${x} ${y})${m ? ' scale(-1 1)' : ''} translate(${-w / 2} ${-w * .774})"/>`).join('')}</g>`;
+  veil.innerHTML = `<g id="fogs"></g><rect id="tint" x="-3000" y="-3000" width="9000" height="8000" fill="#4a0418" opacity="0"/><g id="watchers">${WATCHERS.map(([z, x, y, w, m]) => `<image class="watcher" data-in="${z}" href="${BB.watcher}" width="${w}" height="${w * .774}" transform="translate(${x} ${y})${m ? ' scale(-1 1)' : ''} translate(${-w / 2} ${-w * .774})"/>`).join('')}</g>`;
   const red = () => Math.max(0, (level - 15) / 84);
 
   // ---------- on phones ----------
@@ -51,11 +51,11 @@ BB.night = ({ svg, over, host, items, at, found, whole, changed }) => {
   const clear = o => o.z.id === 'hunters-dream' || whole(o.z.id);
   function drawFog() {
     const c = sheet(WW * Q, HH * Q), g = c.getContext('2d'), m = sheet(c.width / 4, c.height / 4), t = m.getContext('2d'); // the small one, enlarged, gives soft edges
-    t.setTransform(Q / 4, 0, 0, Q / 4, -X0 * Q / 4, -Y0 * Q / 4); t.lineWidth = 26; t.lineJoin = 'round'; for (const o of own) if (!clear(o)) { const p = new Path2D(o.z.d); t.fill(p); t.stroke(p); }
+    t.setTransform(Q / 4, 0, 0, Q / 4, -X0 * Q / 4, -Y0 * Q / 4); t.lineWidth = 26; t.lineJoin = 'round'; for (const o of own) if (fogOn && !clear(o) || hid(o.z.id)) { const p = new Path2D(o.z.d); t.fill(p); t.stroke(p); }
     g.imageSmoothingQuality = 'high'; g.drawImage(m, 0, 0, c.width, c.height); g.globalCompositeOperation = 'source-in'; const p = g.createPattern(clouds(), 'repeat'); p.setTransform(new DOMMatrix([1.3, 0, 0, .8, 40, 20])); g.fillStyle = p; g.fillRect(0, 0, c.width, c.height);
     g.globalCompositeOperation = 'destination-out'; g.setTransform(Q, 0, 0, Q, -X0 * Q, -Y0 * Q);
     const hole = (x, y, r, r0) => { for (let i = 0; i < 5; i++) { const a = i * 2.4 + x, q = i ? r * .42 : 0, u = x + Math.cos(a) * q, v = y + Math.sin(a) * q, s = r * (i ? .62 : 1), d = g.createRadialGradient(u, v, 0, u, v, s); d.addColorStop(0, '#000'); d.addColorStop(r0, '#000c'); d.addColorStop(1, '#0000'); g.fillStyle = d; g.fillRect(u - s, v - s, 2 * s, 2 * s); } };
-    const clinic = items.find(e => e.id === 'lamp-1st-floor-sickroom'); if (clinic) hole(...at(clinic), 120, .5);
+    const clinic = items.find(e => e.id === 'lamp-1st-floor-sickroom'); if (clinic && fogOn) hole(...at(clinic), 120, .5);
     for (const o of own) for (const e of o.here) if (found.has(e.id)) hole(...at(e), { lamp: 125, boss: 135, npc: 55, item: 50 }[e.type], .5);
     return c;
   }
@@ -72,7 +72,7 @@ BB.night = ({ svg, over, host, items, at, found, whole, changed }) => {
     if (p > .85) { g.globalCompositeOperation = 'source-over'; g.globalAlpha = (p - .85) / .15; g.drawImage(roll.pic, -(1 - p) * 34, (1 - p) * 8); g.globalAlpha = 1; }
   }
   function endRoll() {
-    if (!roll) return; const { c, on } = roll; cancelAnimationFrame(roll.clock); roll = null; show(on ? fog : null, true); if (!on) fog = null;
+    if (!roll) return; const { c, on } = roll; cancelAnimationFrame(roll.clock); roll = null; if (!on) fog = any() ? drawFog() : null; show(fog, true);
     if (on && !box) { c.classList.add('gone'); setTimeout(() => c.remove(), 900); if (view) place(c, X0, Y0, Q); } else c.remove(); changed();
   }
   function startRoll(on) {
@@ -90,28 +90,30 @@ BB.night = ({ svg, over, host, items, at, found, whole, changed }) => {
     const im = document.createElementNS(NS, 'image'); im.setAttribute('class', 'fog'); for (const [k, v] of Object.entries({ x: X0, y: Y0, width: WW, height: HH, preserveAspectRatio: 'none', href: c.toDataURL() })) im.setAttribute(k, v);
     veil.querySelector('#fogs').append(im); enter(im);
   }
-  const stamp = () => own.map(o => o.here.filter(e => found.has(e.id)).map(e => e.id)).join();
-  function sync() { const now = fogOn ? stamp() : 'off'; if (now === mark) return; mark = now; if (roll) { if (fogOn) roll.pic = fog = drawFog(); return; } show(fog = fogOn ? drawFog() : null); changed(); }
+  const stamp = () => own.map(o => o.here.filter(e => found.has(e.id)).map(e => e.id) + (hid(o.z.id) ? '?' : '')).join();
+  // The spoiler shield keeps places in the mist even when the fog of the hunt is off.
+  const veiled = () => own.filter(o => hid(o.z.id)).map(o => o.z.id).join(), any = () => fogOn || !!veiled(), markNow = () => fogOn ? stamp() : 'off' + veiled();
+  function sync() { const now = markNow(); if (now === mark) return; mark = now; if (roll) { if (fogOn) roll.pic = fog = drawFog(); return; } show(fog = any() ? drawFog() : null); changed(); }
 
   // ---------- insight ----------
   function tint() {
     const r = red(), m = svg.querySelector('#moon'); (flatTint || veil.querySelector('#tint')).style.opacity = r * .34; if (box) { moon.style.opacity = r; veil.querySelector('#tint').style.display = 'none'; }
     if (m) [['#f6e6c4', '#ffa070'], ['#e2b98a', '#d8301f'], ['#a5553f', '#c41a18'], ['#a5553f', '#c41a18']].forEach(([a, b], i) => { m.children[i].setAttribute('stop-color', mix(a, b, r)); if (i === 2) m.children[i].setAttribute('stop-opacity', .45 + r * .3); });
-    veil.querySelector('#watchers').classList.toggle('in', level >= 40);
+    veil.querySelector('#watchers').classList.toggle('in', level >= EYES);
   }
   return {
     paint, sync, get fogged() { return fogOn; }, get level() { return level; },
     insight(v) { level = Math.max(0, Math.min(99, Math.round(+v) || 0)); tint(); changed(); return LEVELS.findLast(l => level >= l[0])[1]; },
     // rolling: the player switched it, so it is worth watching.
-    fog(on, rolling) { if (fogOn === !!on) return; fogOn = !!on; if (!rolling || calm.matches) { endRoll(); return sync(); } mark = fogOn ? stamp() : 'off'; startRoll(fogOn); },
+    fog(on, rolling) { if (fogOn === !!on) return; fogOn = !!on; if (!rolling || calm.matches) { endRoll(); return sync(); } mark = markNow(); startRoll(fogOn); },
     // Finishes at once, before the view changes between 2D and 3D.
     settle: endRoll,
     left: () => own.filter(o => !clear(o)).length,
     // The live drawing took over from the tiles, so the layers go into it as well.
     unlite() { endRoll(); box?.remove(); box = moon = flatTint = null; veil.querySelector('#tint').style.display = ''; tint(); show(fog); },
     // For the 3D view.
-    now: () => ({ red: red(), eyes: level >= 40, fog: roll ? roll.c : fog, moving: !!roll })
+    now: () => ({ red: red(), eyes: level >= EYES, fog: roll ? roll.c : fog, moving: !!roll })
   };
 };
-Object.assign(BB.night, { LEVELS, WATCHERS, area: [X0, Y0, WW, HH] });
+Object.assign(BB.night, { LEVELS, WATCHERS, EYES, area: [X0, Y0, WW, HH] });
 }

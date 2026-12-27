@@ -117,12 +117,12 @@ const banks = []; { const r = rnd('cloud'); for (let i = 0; i < 26; i++) { const
 
 // ---------- the night: Insight and the fog of the hunt ----------
 // The fog is the flat map's picture, laid over each zone in a few sheets so that towers rise out of it.
+const watchers = [], eyes = new Image(); eyes.onload = () => { const t = new T.Texture(eyes); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; for (const [id, x, y, w, turned, high] of BB.night.WATCHERS) { let map = t; if (turned) { map = t.clone(); map.wrapS = T.RepeatWrapping; map.repeat.x = -1; map.offset.x = 1; map.needsUpdate = true; } const s = sprite(map, { fog: true, color: '#b9b0bd', alphaTest: .05 }); s.center.set(.5, .1); s.scale.set(w * 1.25, w * .97, 1); s.position.set(X(x), high, Z(y)); s.raycast = () => {}; s.visible = false; s.userData = { zid: id }; zones[id].add(s); watchers.push(s); } night(); }; eyes.src = BB.watcher;
 const [FX, FY, FW, FH] = BB.night.area, fogTex = new T.CanvasTexture(Object.assign(document.createElement('canvas'), { width: FW / 4, height: FH / 4 })), fogs = []; fogTex.colorSpace = T.SRGBColorSpace; let fogNow = null;
 { const levels = BB.lite ? [22, 58] : [16, 40, 68], mat = new T.MeshBasicMaterial({ map: fogTex, transparent: true, color: '#8b909c', opacity: BB.lite ? .7 : .57, depthWrite: false });
   for (const z of BB.zones) { const [a, b, w, h] = z.box, x = a - 42, y = b - 42, ww = w + 84, hh = h + 84; for (const l of levels) { const g = new T.PlaneGeometry(ww, hh).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, (x + u.getX(i) * ww - FX) / FW, 1 - (y + (1 - u.getY(i)) * hh - FY) / FH); const m = new T.Mesh(g, mat); m.position.set(X(x + ww / 2), l, Z(y + hh / 2)); m.renderOrder = 1 + l / 100; m.visible = false; m.raycast = () => {}; zones[z.id].add(m); fogs.push(m); } } }
-const watchers = [], eyes = new Image(); eyes.onload = () => { const t = new T.Texture(eyes); t.colorSpace = T.SRGBColorSpace; t.needsUpdate = true; for (const [id, x, y, w, turned, high] of BB.night.WATCHERS) { let map = t; if (turned) { map = t.clone(); map.wrapS = T.RepeatWrapping; map.repeat.x = -1; map.offset.x = 1; map.needsUpdate = true; } const s = sprite(map, { fog: true, color: '#b9b0bd', alphaTest: .05 }); s.center.set(.5, .1); s.scale.set(w * 1.25, w * .97, 1); s.position.set(X(x), high, Z(y)); s.raycast = () => {}; s.visible = false; zones[id].add(s); watchers.push(s); } night(); }; eyes.src = BB.watcher;
 const dusk = [[sky.color, '#a9b8d2', '#e08a88'], [sky.groundColor, '#4a4442', '#4e2f30'], [moonlight.color, '#dfe7fb', '#ff9c84'], [scene.background, '#1a212c', '#2b0f16'], [scene.fog.color, '#232c39', '#3c141c'], [moon.material.color, '#ffffff', '#ff5a40'], ...banks.map((c, i) => [c.material.color, i % 3 ? '#27303f' : '#3a2f38', i % 3 ? '#45202a' : '#54232a'])].map(([c, a, b]) => [c, new T.Color(a), new T.Color(b)]);
-function night() { const n = hooks.night(); for (const [c, a, b] of dusk) c.lerpColors(a, b, n.red); for (const s of watchers) s.visible = n.eyes; if (n.fog !== fogNow || n.moving) { fogNow = n.fog; if (n.fog) { fogTex.image = n.fog; fogTex.needsUpdate = true; } for (const m of fogs) m.visible = !!n.fog; } dirty = true; }
+function night() { const n = hooks.night(); for (const [c, a, b] of dusk) c.lerpColors(a, b, n.red); for (const s of watchers) s.visible = n.eyes && !hooks.hidden(s.userData.zid); if (n.fog !== fogNow || n.moving) { fogNow = n.fog; if (n.fog) { fogTex.image = n.fog; fogTex.needsUpdate = true; } for (const m of fogs) m.visible = !!n.fog; } dirty = true; }
 
 // ---------- pins and names ----------
 const pinTex = {}, disc = (k, big) => pinTex[k] ||= paint(96, 96, g => { g.translate(48, 48); g.beginPath(); g.arc(0, 0, 42, 0, 7); g.fillStyle = big ? '#4a120e' : '#14110f'; g.fill(); g.lineWidth = 5; g.strokeStyle = BB.kinds[k][1]; g.stroke(); g.scale(2.5, 2.5); g.translate(-12, -12); g.fillStyle = big ? '#ffe2d2' : BB.kinds[k][1]; g.fill(new Path2D(BB.kinds[k][2]), 'evenodd'); });
@@ -131,7 +131,7 @@ const counted = {}, numbered = (n, dead) => counted[n + '|' + dead] ||= paint(96
 const words = (s, col, px) => { const c = document.createElement('canvas').getContext('2d'), f = `${px}px "IM Fell English", Georgia, serif`; c.font = f; const w = Math.ceil(c.measureText(s).width) + 24, h = px * 1.5; const t = paint(w, h, g => { g.font = f; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = px / 6; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,8,10,.85)'; g.strokeText(s, w / 2, h / 2); g.fillStyle = col; g.fillText(s, w / 2, h / 2); }); return [t, w / h]; };
 const pins = [], names = [], put = (s, x, y, zid, h) => { s.userData.p = [X(x), up(zid) + h, Z(y)]; s.userData.zid = zid; marks.add(s); return s; };
 for (const e of BB.entries) { const k = BB.kindOf(e), z = zones[e.zone]?.userData.z; if (!z) continue; const s = sprite(disc(k, e.type === 'boss'), { sizeAttenuation: false, depthTest: e.type === 'item' || e.type === 'lamp' }), q = e.type === 'boss' ? .036 : e.type === 'npc' ? .027 : .021; s.scale.set(q, q, 1); s.userData = { id: e.id, q, e }; s.renderOrder = e.type === 'boss' ? 6 : 5; pins.push(put(s, z.box[0] + e.x / 100 * z.box[2], z.box[1] + e.y / 100 * z.box[3], z.id, e.type === 'boss' ? 74 : e.type === 'npc' ? 46 : 26)); }
-for (const z of BB.zones) { const [t, r] = words(z.name, z.pal[2], 72), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.034 * r, .034, 1); s.renderOrder = 8; s.userData = { zone: z.id, s: [.034 * r, .034] }; names.push(put(s, z.box[0] + z.box[2] / 2, z.box[1] + z.box[3] / 2, z.id, 190)); }
+for (const z of BB.zones) { const [t, r] = words(z.name, z.pal[2], 72), s = sprite(t, { sizeAttenuation: false, depthTest: false }); const [t2, r2] = words('?????', z.pal[2], 72); s.scale.set(.034 * r, .034, 1); s.renderOrder = 8; s.userData = { zone: z.id, s: [.034 * r, .034], veil: [[t, r], [t2, r2]] }; names.push(put(s, z.box[0] + z.box[2] / 2, z.box[1] + z.box[3] / 2, z.id, 190)); }
 for (const n of Object.values(G.nodes)) { const [t, r] = words(n.name, '#efe6d8', 40), s = sprite(t, { sizeAttenuation: false, depthTest: false }); s.scale.set(.02 * r, .02, 1); s.renderOrder = 7; s.userData = { node: n.key, s: [.02 * r, .02] }; names.push(put(s, n.x, n.y, n.zone.id, 12)); }
 
 // ---------- camera ----------
@@ -145,7 +145,7 @@ function layout() {
   const slim = host.clientWidth <= 720, inset = hooks.inset(); if (inset !== shift) { shift = inset; const w = host.clientWidth, h = host.clientHeight; inset ? cam.setViewOffset(w, h, 0, inset / 2, w, h) : cam.clearViewOffset(); }
   // Marks are measured against the height of the view, so on a phone on its side they are drawn larger to stay readable.
   const grow = Math.max(1, Math.min(2.6, 560 / host.clientHeight)), near = markSize = Math.max(slim ? .42 : .62, Math.min(1, 1500 / st.d)) * grow;
-  const picking = hooks.picking(); for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? d < 1150 : !u.off && (picking || u.n || u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); else if (u.node) m.scale.set(u.s[0] * grow, u.s[1] * grow, 1); }
+  const picking = hooks.picking(); for (const m of marks.children) { const u = m.userData; if (!u.p) continue; m.position.set(u.p[0], u.p[1] * st.rise, u.p[2]); const d = m.position.distanceTo(cam.position), show = !only || only.has(u.zid); m.visible = show && (u.zone ? true : u.node ? !u.off && d < 1150 : !u.off && (picking || u.n || u.e.type === 'boss' && !(slim && st.d > 3000) || u.id === sel || (u.e.type === 'item' ? d < 1250 : d < 2900))); if (u.q) { const q = u.q * (u.id === sel ? u.found ? 1.2 : 1.6 : 1); m.scale.set(q * near, q * near, 1); } else if (u.zone) m.scale.set(u.s[0] * near, u.s[1] * near, 1); else if (u.node) m.scale.set(u.s[0] * grow, u.s[1] * grow, 1); }
   sortNames(near);
   const b = pins.find(p => p.userData.id === sel); if (b && b.userData.e.type === 'boss') { const p = b.position.clone().project(cam), h = host.clientHeight; hooks.stand((p.x + 1) / 2 * host.clientWidth, (1 - p.y) / 2 * h - 12, near2d(st.d), b.visible && p.z < 1); }
 }
@@ -186,15 +186,22 @@ const end = e => {
   if (moved > 5) { let v = swipe.speed(e.timeStamp), last = performance.now(); const push = btn ? pan : spin; if (v) drift = t => { const d = Math.max(0, Math.min(50, t - last)), f = Math.exp(-d / 240); last = t; push(v[0] * d, v[1] * d); v = [v[0] * f, v[1] * f]; if (Math.hypot(...v) < .02) drift = null; }; return; }
   const p = loc(e), u = pick(p), unit = host.clientHeight / (2 * tan()), near = u?.node ? [] : BB.near(pins.filter(m => m.visible).map(m => { const [x, y, ok] = at2(m); return { id: m.userData.id, x: ok ? x : -1e4, y, r: m.scale.y * unit / 2 }; }), p, e.pointerType !== 'mouse');
   if (near.length) { taps.cancel(); hooks.choose(near, p); } else if (u && !u.zone) { taps.cancel(); hooks.open(u.id, u.node); }
+  else if (creature(p)) { taps.cancel(); hooks.creature(); }
   else taps.tap(p, e.timeStamp, () => hooks.away(u?.zone), () => { if (locked) return; const k = reach() * .45, c = Math.cos(st.az), s = Math.sin(st.az), dx = p[0] - host.clientWidth / 2, dy = p[1] - (host.clientHeight - hooks.inset()) / 2; to({ d: Math.max(170, st.d * .55), x: Math.max(-1900, Math.min(1900, st.x + (dx * c + dy * s) * k)), z: Math.max(-1300, Math.min(1300, st.z + (dy * c - dx * s) * k)) }, 420); });
 };
+// Is a lesser Amygdala under the finger? Their pictures do not take part in ordinary picking.
+function creature(p) {
+  const unit = host.clientHeight / (2 * tan()), v = new T.Vector3(); return watchers.some(s => { if (!s.visible || !zones[s.userData.zid].visible) return false; s.getWorldPosition(v); const d = v.distanceTo(cam.position), h = s.scale.y * unit / d, w = s.scale.x * unit / d; v.project(cam); const x = (v.x + 1) / 2 * host.clientWidth, y = (1 - v.y) / 2 * host.clientHeight; return v.z < 1 && Math.abs(p[0] - x) < w * .4 && p[1] < y && p[1] > y - h * .8; });
+}
 el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 el.addEventListener('wheel', e => { e.preventDefault(); if (locked) return; tween = null; drift = null; hooks.unask(); taps.cancel(); zoom(Math.exp(e.deltaY * (e.deltaMode ? .04 : .0012))); }, { passive: false });
 el.addEventListener('keydown', e => { if (locked) return; const m = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] }[e.key]; if (m) { e.preventDefault(); e.shiftKey ? spin(m[0] / 2, m[1] / 2) : pan(...m); } else if (e.key === '+' || e.key === '=') zoom(.8); else if (e.key === '-') zoom(1.25); });
 
 // ---------- lantern walk ----------
 let trip = null; const lantern = new T.Group(), flame = sprite(puff, { color: '#ffc46b', blending: T.AdditiveBlending, depthTest: false }), lamp = new T.PointLight('#ffb45e', 60000, 420); flame.scale.set(70, 70, 1); flame.renderOrder = 9; lantern.add(flame, lamp); lantern.visible = false; world.add(lantern); let line = null, lines = [];
-const wipe = () => { for (const l of lines) { world.remove(l); l.geometry.dispose(); l.material.dispose(); } lines = []; line = null; lantern.visible = false; trip = null; dirty = true; };
+// A walk asked for while the city is still rising. It starts as soon as that is done.
+let waiting = null;
+const wipe = () => { waiting = null; for (const l of lines) { world.remove(l); l.geometry.dispose(); l.material.dispose(); } lines = []; line = null; lantern.visible = false; trip = null; dirty = true; };
 // Draws a route and gives its curve.
 function lay(legs, endNode, blood, thick = 2.3) {
   let p = legs.flatMap(l => { const c = course(l.e); return l.fwd ? c : c.reverse(); }); if (p.length < 2) { p = [V(X(endNode.x), up(endNode.zone.id), Z(endNode.y))]; p.push(p[0].clone().add(V(.5, 0, 0))); }
@@ -204,7 +211,7 @@ function lay(legs, endNode, blood, thick = 2.3) {
 // Several routes at once, without walking them.
 function trace(routes) { wipe(); for (const legs of routes) if (legs.length) lay(legs, null, true, 7); dirty = true; }
 function travel(legs, endNode, done, blood) {
-  if (locked) return; wipe(); const c = lay(legs, endNode, blood), L = c.getLength(); lantern.visible = true;
+  if (locked) { waiting = [legs, endNode, done, blood]; return; } wipe(); const c = lay(legs, endNode, blood), L = c.getLength(); lantern.visible = true;
   const f = { ...st }, t0 = performance.now(), ms = Math.min(7500, 1100 + L * 3), still = matchMedia('(prefers-reduced-motion:reduce)').matches; tween = null;
   trip = t => { const q = still ? 1 : Math.min(1, Math.max(0, (t - t0) / ms)), b = Math.min(1, q * 3.5), w = b * b * (3 - 2 * b), a = c.getPointAt(ease(q)); lantern.position.copy(a).setY(a.y + 9); st.x = f.x + (a.x - f.x) * w; st.y = f.y + (a.y - f.y) * w; st.z = f.z + (a.z - f.z) * w; st.d = f.d + (780 - f.d) * w; st.po = f.po + (.98 - f.po) * w; dirty = true; if (q >= 1) { trip = null; done?.(); } };
 }
@@ -222,7 +229,7 @@ return {
     on = locked = true; el.hidden = false; size(); flat(v); night(); this.sync(); ren.shadowMap.needsUpdate = true; layout(); ren.render(scene, cam);
     requestAnimationFrame(() => requestAnimationFrame(() => { requestAnimationFrame(frame);
       blend(1, 0, 1300, null); const near = v.k > .5;
-      setTimeout(() => to({ ...(aim ? goal(...aim) : near ? { y: elev(st.x + W / 2, st.z + H / 2), d: Math.max(760, st.d * .9), po: .98 } : HOME), az: aim || near ? -.38 : HOME.az, rise: 1 }, 3400, () => { locked = false; fin(); }), still() ? 0 : 450);
+      setTimeout(() => to({ ...(aim ? goal(...aim) : near ? { y: elev(st.x + W / 2, st.z + H / 2), d: Math.max(760, st.d * .9), po: .98 } : HOME), az: aim || near ? -.38 : HOME.az, rise: 1 }, 3400, () => { locked = false; const w = waiting; fin(); if (w) travel(...w); }), still() ? 0 : 450);
     }));
   },
   leave(done) {
@@ -247,7 +254,7 @@ return {
     const w = views.get(e.i), az = st.az + Math.atan2(Math.sin(w.az - st.az), Math.cos(w.az - st.az)); to({ x: m.x, y: m.y, z: m.z, d, az, po: w.po, ...(st.rise < 1 ? { rise: 1 } : {}) }, 1500);
   },
   home() { if (locked) return; trip = drift = null; this.layer(null); to({ ...HOME, rise: 1 }, 1300); }, zoom(f) { if (!locked) to({ d: Math.max(170, Math.min(6500, st.d / f)) }, 260); }, travel, trace, wipe, night, stop() { trip = null; },
-  sync() { for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; p.userData.n = r.n; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.n ? numbered(r.n, r.found) : r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
+  sync() { night(); for (const m of names) { const u = m.userData, h = hooks.hidden(u.zid); if (u.node) u.off = h; else { const [t, r] = u.veil[+h]; m.material.map = t; u.s = [.034 * r, .034]; } } for (const p of pins) { const r = hooks.state(p.userData.id); p.userData.off = r.off; p.userData.found = r.found; p.userData.n = r.n; const boss = p.userData.e.type === 'boss'; p.material.opacity = r.found ? boss ? .7 : .4 : 1; if (boss) p.material.map = r.n ? numbered(r.n, r.found) : r.found ? slain : disc('boss', true); } sel = hooks.sel(); const w = hooks.warps(), r = hooks.roads(); for (const g of ways) g.visible = (g.userData.warp ? w : r) && (!only || only.has(g.userData.a) && only.has(g.userData.b)); dirty = true; },
   layer(ids) { only = ids && new Set(ids); for (const k in zones) zones[k].visible = !only || only.has(k); ren.shadowMap.needsUpdate = true; if (on) this.sync(); if (ids && !locked) { const b = ids.map(i => zones[i].userData.z.box), a = Math.min(...b.map(q => q[0])), c = Math.max(...b.map(q => q[0] + q[2])), d = Math.min(...b.map(q => q[1])), e = Math.max(...b.map(q => q[1] + q[3])); to({ x: X((a + c) / 2), z: Z((d + e) / 2), y: ids.reduce((s, i) => s + up(i), 0) / ids.length, d: Math.max(900, Math.max(c - a, (e - d) * 1.4) * 1.45), po: 1.02 }, 1300); } }
 };
 };
