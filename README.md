@@ -81,7 +81,7 @@ js/routes.js        Route graph, route finder and zone heights
 js/fixups.js        Links related entries and spaces out pins
 js/plans.js         Room and street plans
 js/art.js           Bird's-eye map drawing and pin symbols
-js/plates.js        Boss emblems and saved pictures
+js/plates.js        Boss emblems, shown when a picture is missing
 js/app.js           Interface, search, journey and flat map
 js/world3d.js       Layered 3D view
 vendor/             three.js r158

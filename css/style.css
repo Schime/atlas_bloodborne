@@ -39,8 +39,8 @@ input[type=checkbox]{width:20px;height:20px;accent-color:var(--blood);flex:none}
 .zone .edge{transition:stroke-opacity .2s}.zone:hover .edge{stroke-opacity:1}
 .zlabel{font-size:var(--near);font-family:var(--serif);text-anchor:middle;paint-order:stroke;stroke:#0c0a0c;stroke-width:5px;stroke-linejoin:round;pointer-events:none}
 .mark{font-family:'Alegreya Sans',sans-serif;text-anchor:middle;paint-order:stroke;stroke:#0c0a0ccc;stroke-width:3px;fill:#f1e8da;font-size:12.5px;font-style:italic;pointer-events:none}
-.pin{cursor:pointer}.pin .s{transition:transform .15s}.pin:hover .s,.pin:focus .s{transform:scale(1.3)}.pin:focus{outline:none}
-.pin.sel .ring{stroke:#fff;stroke-width:3.5}.pin.found{opacity:.4}
+.pin{cursor:pointer}.pin .s{transition:transform .15s}.pin:hover .s,.pin:focus .s,.pin.sel .s{transform:scale(1.3)}.pin.sel.found .s{transform:none}.pin:focus{outline:none}
+.pin.sel .ring{stroke:#fff;stroke-width:3.5}.pin{transition:opacity .25s}.pin.found{opacity:.4}
 .far .zlabel{font-size:var(--far)}.far .minor,.far .mark{display:none}.mid .mark{display:none}
 #roads path:not(.arr){fill:none;stroke-linecap:round}.road{cursor:pointer}.road .hit{stroke:transparent}.road:hover path:nth-child(2){stroke:#fff}
 .node{fill:#0000;stroke:none;r:13px;cursor:pointer}.node:hover{fill:#fff6;stroke:#fff;stroke-width:2}
@@ -51,7 +51,7 @@ nav{display:flex;gap:8px}[aria-pressed=true]#bjourney,[aria-pressed=true]#broute
 #guide p{font:20px/1.25 var(--serif);margin:8px 0}#gbar{height:4px;background:var(--raise)}#gbar i{display:block;height:100%;background:var(--blood)}
 .row,#router{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#router[hidden],#guide[hidden]{display:none}button:disabled{opacity:.4;cursor:default}
 select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);min-height:42px;flex:1 1 180px;max-width:100%}
-.way{display:block;width:100%;text-align:left;margin-bottom:6px}figure{margin:0 -18px}figure svg.art,figure img{display:block;width:100%;max-height:300px;object-fit:cover}#pic{overflow:hidden}#pic img{max-height:min(54vh,440px);object-position:50% 20%}.art .hot{fill:#e8503c}.art .cut{fill:#120d0e}.art .flat *{fill:#000}.pics{margin:10px 0}.pics input{position:absolute;opacity:0;width:1px;height:1px}.btn{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;background:var(--raise);border:1px solid var(--line);border-radius:3px;cursor:pointer;color:inherit;text-decoration:none}.btn:hover{border-color:var(--bone)}.btn:focus-within{outline:2px solid var(--bone)}.zone.photo .plan{opacity:.25}.key{list-style:none;padding:0!important}.key svg{width:60px;height:10px;margin-right:10px;fill:none}
+.way{display:block;width:100%;text-align:left;margin-bottom:6px}figure{margin:0 -18px}figure svg.art,figure img{display:block;width:100%;max-height:300px;object-fit:cover}#pic{overflow:hidden}#pic img{max-height:min(54vh,440px);object-position:50% 20%}.art .hot{fill:#e8503c}.art .cut{fill:#120d0e}.art .flat *{fill:#000}.btn{display:inline-flex;align-items:center;min-height:40px;padding:4px 12px;background:var(--raise);border:1px solid var(--line);border-radius:3px;cursor:pointer;color:inherit;text-decoration:none}.btn:hover{border-color:var(--bone)}.btn:focus-within{outline:2px solid var(--bone)}.key{list-style:none;padding:0!important}.key svg{width:60px;height:10px;margin-right:10px;fill:none}
 #tip{position:absolute;pointer-events:none;background:#0d0b0aee;border:1px solid var(--line);padding:6px 10px;max-width:260px;font-size:15px;line-height:1.3;border-radius:3px;z-index:3}
 #tip small{display:block;color:var(--soft);font-size:14px}
 #zoom{position:absolute;left:14px;bottom:14px;display:flex;gap:6px}#zoom button{min-width:44px;min-height:44px}
@@ -92,7 +92,7 @@ body{height:100dvh}.wide{display:none}nav button{min-height:44px;text-transform:
 #boss[hidden]{display:none}#boss>*{position:absolute}
 #boss .rise{left:calc(var(--w)/-2);bottom:0;width:var(--w);height:var(--h);opacity:0;transition:opacity .3s}
 #boss .sway,#boss img{display:block;width:100%;height:100%;transform-origin:50% 100%}
-#boss img{filter:brightness(1.2) contrast(1.05) drop-shadow(0 0 1px #f3dcc0) drop-shadow(0 0 9px #c2382b99)}
+#boss img{filter:brightness(1.2) grayscale(0) drop-shadow(0 0 1px #f3dcc0) drop-shadow(0 0 9px #c2382b99)}
 #boss .glow{left:calc(var(--w)*-.75);bottom:calc(var(--h)*-.12);width:calc(var(--w)*1.5);height:calc(var(--h)*1.25);background:radial-gradient(closest-side,#7d1a14b0,#4a0f0d66 55%,#0000);opacity:0;transition:opacity .3s}
 #boss .shade{left:calc(var(--w)*-.5);bottom:-9px;width:var(--w);height:22px;background:radial-gradient(closest-side,#000d,#0000);opacity:0;transition:opacity .3s}
 #boss .mist{left:calc(var(--w)*-.7);bottom:-16px;width:calc(var(--w)*1.4);height:calc(var(--h)*.3);background:radial-gradient(closest-side,#b9b3bd70,#8d859044 50%,#0000);opacity:0;transition:opacity .3s}
@@ -106,4 +106,23 @@ body{height:100dvh}.wide{display:none}nav button{min-height:44px;text-transform:
 @keyframes boss-mist{from{transform:translateX(-9%) scaleY(.85)}to{transform:translateX(9%) scaleY(1.15)}}
 #pic.wait{height:240px;background:#0e0a0b}
 @media(max-width:720px){#pic img{max-height:34vh}}
-@media(prefers-reduced-motion:reduce){#boss *{animation:none!important}}
+/* Defeated bosses: ashen, cut through, and gone to embers */
+.pin .cut{fill:#c3202a;opacity:0;transition:opacity 1.6s 1s}.pin[data-k=boss]{transition:opacity 2s}.pin[data-k=boss] .s>:not(.cut){filter:grayscale(0) brightness(1);transition:filter 2.4s}.pin.found[data-k=boss]{opacity:.75}.pin.found[data-k=boss] .s>:not(.cut){filter:grayscale(1) brightness(.8)}
+.pin.found[data-k=boss] .cut{opacity:1}
+.links .done{opacity:.55;text-decoration:line-through #c3202a 2px}
+#pic{position:relative;margin-bottom:12px}#pic img,#pic .art{transition:filter 2.6s ease-in-out}#pic img,#pic .art{filter:grayscale(0) brightness(1)}
+#pic .slain{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:clamp(26px,3vw,38px)/1 var(--serif);color:#d9525a;text-shadow:0 0 18px #000,0 0 5px #000;letter-spacing:.04em;opacity:0;pointer-events:none;background:linear-gradient(#0000 30%,#0009 44%,#0009 56%,#0000 70%)}
+#pic.dead img,#pic.dead .art{filter:grayscale(1) brightness(1.05)}#pic.dead .slain{opacity:1}
+#pic.strike .slain{animation:slain 2.8s ease-out both}
+@keyframes slain{0%,15%{opacity:0;letter-spacing:.3em;filter:blur(8px)}100%{opacity:1;letter-spacing:.04em;filter:none}}
+#boss b{left:calc(var(--w)*var(--x));bottom:calc(var(--h)*var(--y));width:var(--s);height:var(--s);border-radius:50%;background:#ffb066;box-shadow:0 0 8px 2px #e0452a;opacity:0}
+/* Same filter steps in both states, so the colour drains evenly instead of switching */
+#boss img{transition:filter 3s ease-in-out,opacity 3s ease-in-out}
+#boss.dead img{opacity:.48;filter:brightness(1.3) grayscale(1) drop-shadow(0 0 1px #a9c3dd66) drop-shadow(0 0 7px #a9c3dd80)}
+#boss .glow{filter:grayscale(0) brightness(1);transition:opacity .3s,filter 3s ease-in-out}#boss.dead .glow{filter:grayscale(.85) brightness(.9)}
+#boss.fall b{animation:boss-ember 2.8s ease-out calc(var(--d)*1.6) both}
+@keyframes boss-ember{0%{opacity:0;transform:none}25%{opacity:.8}100%{opacity:0;transform:translate(var(--l),calc(var(--h)*-.6)) scale(.3)}}
+@media(prefers-reduced-motion:reduce){#boss *,#pic *{animation:none!important}}
+#map:focus:not(:focus-visible){outline:none}
+/* The flat map always lies above the 3D canvas, so the two can fade into each other */
+#map{position:relative;z-index:0}
