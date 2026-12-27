@@ -7,6 +7,10 @@ pins/       The figure that rises over the pin on the map. PNG, ideally with a t
 pins-web/   Small, clean copies of the pins. The map tries these first, then pins/.
             If you change a file in pins/, delete its copy in pins-web/ too.
 
+places/     The painting shown when a place is opened.
+places-web/ Copies the map uses, named by the place's id, such as hemwick.webp or yahargul.webp.
+            If you change a file in places/, its copy in places-web/ has to be made again.
+
 Use your own screenshots or images you have the right to use, named as below. Reload the map to see them.
 
 Fan art belongs to its artist. Ask before saving a piece here, and credit them if you share the map.

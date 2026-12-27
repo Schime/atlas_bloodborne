@@ -86,7 +86,7 @@ js/plates.js        Boss emblems, shown when a picture is missing
 js/app.js           Interface, search, journey and flat map
 js/world3d.js       Layered 3D view
 vendor/             three.js r158
-photos/             Boss pictures (pictures/, pictures-web/) and map figures (pins/, pins-web/)
+photos/             Boss pictures (pictures/, pictures-web/) and map figures (pins/, pins-web/), place paintings (places/, places-web/)
 ```
 
 ## Edit the guide

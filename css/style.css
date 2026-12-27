@@ -140,3 +140,12 @@ body{height:100dvh}.wide{display:none}nav button{min-height:44px;text-transform:
 @keyframes motes{to{stroke-dashoffset:-34.1}}@keyframes turn{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.flow *{animation:none!important}.coach{display:none}}
 .key .sealkey{width:34px;height:34px}.key li{display:flex;align-items:center}
+/* Paintings of the places */
+#place{position:relative;height:190px;overflow:hidden;background:#0e0a0b;container-type:inline-size}#place[hidden]{display:none}
+#place img{position:relative;width:100%;height:100%;max-height:none;object-fit:contain}
+#place:not(.pan)::before{content:'';position:absolute;inset:-24px;background:var(--back) center/cover;filter:blur(14px) brightness(.5)}
+#place.pan img{width:auto;max-width:none;height:100%;animation:place-pan 18s linear .5s infinite alternate both}
+#place::after{content:'';position:absolute;inset:0;box-shadow:inset 0 0 34px #000a;pointer-events:none}
+@keyframes place-pan{0%{transform:none}97%,100%{transform:translateX(calc(100cqw - 100%))}}
+@media(max-width:720px){#place{height:160px}}
+@media(prefers-reduced-motion:reduce){#place.pan{height:auto}#place.pan img{animation:none;width:100%;height:auto}}

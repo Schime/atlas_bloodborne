@@ -178,10 +178,22 @@ function slay(e, dead) {
   if (dead) { ghost.classList.add('fall'); fallen = setTimeout(() => ghost.classList.remove('fall'), 4200); }
 }
 ghost.insertAdjacentHTML('beforeend', Array.from({ length: 22 }, (_, i) => { const n = k => (i * k % 22) / 22; return `<b style="--x:${(n(7) - .5).toFixed(2)};--y:${(n(13) * .8).toFixed(2)};--d:${(n(5) * .8).toFixed(2)}s;--s:${(2 + n(9) * 4).toFixed(1)}px;--l:${((n(3) - .5) * 60).toFixed(0)}px"></b>`; }).join(''));
+// Places have wide paintings with several scenes, so they drift slowly from end to end.
+const views = new Map();
+function placeShot(id) {
+  if (views.has(id)) return views.get(id);
+  const r = { url: undefined }; views.set(id, r);
+  r.done = (async () => { for (const f of [`places-web/${id}.webp`, `places/${id}.png`, `places/${id}.jpg`]) if (r.keep = await grab('photos/' + f)) return r.url = 'photos/' + f; return r.url = null; })(); return r;
+}
+function placePicture(z) {
+  const box = $('place'), im = box.querySelector('img'), r = placeShot(z.id);
+  const show = () => { box.hidden = r.url === null; if (!r.url) return; const wide = r.keep.naturalWidth / r.keep.naturalHeight; box.classList.toggle('pan', wide > 2.4); im.src = r.url; if (wide <= 2.4) box.style.setProperty('--back', `url("${im.src}")`); im.hidden = false; };
+  show(); if (r.url === undefined) r.done.then(() => box.isConnected && show());
+}
 const figures = [];
 async function warm() {
   const line = items.filter(e => e.type === 'boss'); if (navigator.connection?.saveData) return;
-  const work = async () => { let e; while (e = line.shift()) { await shot(e.id).done; figures.push(await grab(`photos/pins-web/${e.id}.webp`)); } }; for (let i = 0; i < 4; i++) work();
+  const work = async () => { let e; while (e = line.shift()) { await shot(e.id).done; figures.push(await grab(`photos/pins-web/${e.id}.webp`)); } }; for (let i = 0; i < 4; i++) work(); for (const z of BB.zones) placeShot(z.id);
 }
 function showEntry(e) {
   const k = BB.kindOf(e), z = zone[e.zone], tick = `<label class="check"><input type="checkbox" id="tick" ${found.has(e.id) ? 'checked' : ''}> ${{ boss: 'Defeated', npc: 'Met', lamp: 'Lit', item: 'Collected' }[e.type]}</label>`;
@@ -199,7 +211,8 @@ function showEntry(e) {
 }
 function showZone(z) {
   const here = items.filter(e => e.zone === z.id), of = t => here.filter(e => e.type === t);
-  panel.innerHTML = top('', z.name, esc(z.stage), z.pal[1]) + `<p style="margin-top:14px">${esc(z.blurb)}</p>` + sec('Lore', para(z.lore)) + sec('Bosses', btns(of('boss'))) + sec('Characters', btns(of('npc'))) + sec('Lamps', btns(of('lamp'))) + sec('Enemies', list(z.enemies)) + sec('Ways in and out', ways(G.edges.filter(g => !g.inside && (G.nodes[g.from].zone === z || G.nodes[g.to].zone === z)), z)) + sec('Shortcuts and hidden ways', ways(G.edges.filter(g => g.inside && g.kind !== 'path' && G.nodes[g.from].zone === z))) + sec('Items', btns(of('item')));
+  panel.innerHTML = top('', z.name, esc(z.stage), z.pal[1]) + `<figure id="place"><img alt="${esc(z.name)}" decoding="sync" hidden></figure>` + `<p style="margin-top:14px">${esc(z.blurb)}</p>` + sec('Lore', para(z.lore)) + sec('Bosses', btns(of('boss'))) + sec('Characters', btns(of('npc'))) + sec('Lamps', btns(of('lamp'))) + sec('Enemies', list(z.enemies)) + sec('Ways in and out', ways(G.edges.filter(g => !g.inside && (G.nodes[g.from].zone === z || G.nodes[g.to].zone === z)), z)) + sec('Shortcuts and hidden ways', ways(G.edges.filter(g => g.inside && g.kind !== 'path' && G.nodes[g.from].zone === z))) + sec('Items', btns(of('item')));
+  placePicture(z);
 }
 const wayName = g => g.way ? BB.ways.NAME[g.way] : LABEL[g.kind];
 const wayBtn = g => `<button class="way" data-edge="${g.i}"><b style="color:${ROAD[g.kind][0]}">${wayName(g)}</b> ${esc(G.nodes[g.from].name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].name)}${g.inside ? '' : `<small>${esc(G.nodes[g.from].zone.name)} ${g.oneway ? 'to' : 'and'} ${esc(G.nodes[g.to].zone.name)}</small>`}</button>`;
@@ -338,5 +351,5 @@ let size = 0; const ro = new ResizeObserver(() => { const s = stage.clientWidth;
 fit(); if (small() && !location.hash.slice(1)) { const k = Math.max(view.k, .3); view = { k, x: stage.clientWidth / 2 - 900 * k, y: stage.clientHeight / 2 - 930 * k }; paint(); }
 route(); addEventListener('hashchange', route); warm();
 // Start loading as soon as a boss is pressed or pointed at, in case it is not ready yet.
-for (const t of ['pointerover', 'pointerdown']) document.addEventListener(t, e => { const b = e.target.closest?.('.pin,[data-go]'), i = b && (b.dataset.id || b.dataset.go); if (byId[i]?.type === 'boss') shot(i); }, { passive: true });
+for (const t of ['pointerover', 'pointerdown']) document.addEventListener(t, e => { const b = e.target.closest?.('.pin,.zone,[data-go],[data-z]'), i = b && (b.dataset.id || b.dataset.go || b.dataset.zone || b.dataset.z); if (byId[i]?.type === 'boss') shot(i); else if (zone[i]) placeShot(i); }, { passive: true });
 }
